@@ -22,7 +22,7 @@
 
 Looking for **free vector software that feels like CorelDRAW** without breaking your workflow or muscle memory? 
 
-**Afterburner v2.2** is an automated workspace engine and extension suite that instantly transforms **Inkscape** into the ultimate **free open source CorelDRAW alternative**. By injecting native CorelDRAW keymappings, right-hand docker panel alignment, the iconic `CorelDRAW.gpl` color swatch strip, a **Multi-Page CorelDRAW (.cdr) Import Extension**, and a **CorelDRAW Compatible Export Extension**, Afterburner provides a zero-learning-curve transition for vector designers, illustrators, and print shops migrating to open-source software on **Linux**, **macOS**, and **Windows**.
+**Afterburner v2.2** is an automated workspace engine and extension suite that instantly transforms **Inkscape** into the ultimate **free open source CorelDRAW alternative**. By injecting CorelDRAW-style keymappings, a 9-colour `CorelDRAW Classic` starter swatch strip, a **Multi-Page CorelDRAW (.cdr) Import Extension**, and a **CorelDRAW Compatible Export Extension**, Afterburner provides a zero-learning-curve transition for vector designers, illustrators, and print shops migrating to open-source software on **Linux**, **macOS**, and **Windows**.
 
 ---
 
@@ -46,22 +46,23 @@ Looking for **free vector software that feels like CorelDRAW** without breaking 
 Inkscape is the leading free, open-source vector graphics editor, but transitioning from CorelDRAW to Inkscape usually causes severe muscle-memory friction. **Afterburner acts as the drop-in bridge** to eliminate that barrier:
 
 1. **Zero Muscle-Memory Breakage**: Keep using `Spacebar` for Pick tool, `F10` for Node editing, and `F5` for Freehand drawing.
-2. **Seamless CorelDRAW Export Interop**: Export normalized PDF/EPS files with automatic text-to-path conversion (`Ctrl+Q` equivalent) and 96 DPI / mm physical unit scaling calibration.
+2. **Seamless CorelDRAW Export Interop**: Export normalized PDF/EPS files that convert text to paths by default (Path strategy, `Ctrl+Q` equivalent) with 96 DPI / mm physical unit scaling calibration.
 3. **Multi-Page CDR File Support**: Import multi-page `.cdr` files into native Inkscape 1.2+ multi-page document structures (`<inkscape:page>`).
-4. **Native Docker Layouts**: Lock Object Properties, Layers, and Fill/Stroke dialogs directly to the right-side margin, mirroring CorelDRAW's classic workspace layout.
-5. **Hex-Validated Color Swatches**: Enjoy immediate access to the classic CorelDRAW color palette directly in Inkscape's bottom tray.
-6. **Cross-Platform & 100% Free**: Deploy effortlessly across Ubuntu/Debian, macOS, and Windows 10/11.
+4. **Right-Side Dialogs (Inkscape default)**: Inkscape 1.2+ already docks Layers, Objects, and Fill & Stroke dialogs on the right. Afterburner does not change dialog or docker layout.
+5. **Starter Color Swatches**: A 9-colour `CorelDRAW Classic` palette (black, white and the Corel primaries) is added to Inkscape's palette menu. It is a small starter palette, not the full CorelDRAW palette.
+6. **Safe Install & Uninstall**: The installer backs up every file it overwrites and can fully undo itself (see below).
+7. **Cross-Platform & 100% Free**: Deploy across Ubuntu/Debian, macOS, and Windows 10/11 (macOS and Windows installers are not yet tested on real machines; see Requirements & Limitations).
 
 ---
 
 ## ⚡ Key Features
 
-* 📤 **CorelDRAW Compatible Export Extension (v2.1)**: Normalizes text nodes to vector paths, calibrates viewBox physical units (mm/in), and exports multi-page PDF/EPS files optimized for opening in CorelDRAW.
+* 📤 **CorelDRAW Compatible Export Extension (v2.1)**: Converts text to vector paths by default (Path strategy; the Embed strategy keeps live text), calibrates viewBox physical units (mm/in), and exports multi-page PDF/EPS files optimized for opening in CorelDRAW.
 * 📄 **Multi-Page CDR Import Extension (v2.0)**: Extracts multi-page `.cdr` files and injects pages into native Inkscape 1.2+ `<inkscape:page>` elements with offset coordinates and layer groups.
-* 🎯 **CorelDRAW Keyboard Shortcuts**: Instantly rebinds navigation, selection, and shape tools to classic CorelDRAW hotkeys.
-* 🎨 **Classic CorelDRAW Palette Integration**: Installs the native `CorelDRAW.gpl` swatch strip into Inkscape's palette bar.
-* 📐 **Right-Side Docker Panels**: Aligns layers, object properties, and fill/stroke controls into clean right-side dockers.
+* 🎯 **CorelDRAW Keyboard Shortcuts**: Rebinds tool, zoom, and grouping keys to CorelDRAW hotkeys (Spacebar, F2/F3, F5, F6, F7, F10, Z, Ctrl+G, Ctrl+U) using Inkscape 1.2+ `gaction` keymaps. Verified on Inkscape 1.4 (Linux).
+* 🎨 **CorelDRAW Classic Starter Palette**: Installs `CorelDRAW.gpl`, a 9-colour swatch strip named `CorelDRAW Classic`, into Inkscape's palette menu.
 * 🤖 **Automated Multi-Platform Installer**: Auto-detects Inkscape installations across Linux (APT, Snap, Flatpak), macOS, and Windows.
+* 🛟 **Backup & Uninstall**: Backs up any file it overwrites (including your own `keys/default.xml`), records what it installed in a manifest, and `--uninstall` / `-Uninstall` removes only those files and restores the backups.
 
 ---
 
@@ -71,7 +72,7 @@ Afterburner v2.1 introduces `export_corel_interop`, an Inkscape Python extension
 `Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`.
 
 ### Features & Settings:
-- **Font Mapping Strategy**: Choose `path` to convert all text to vector paths/outlines (`Ctrl+Q` equivalent), or `embed` to keep live text with fonts embedded in the output.
+- **Font Mapping Strategy**: `path` (the default) converts all text to vector paths/outlines (`Ctrl+Q` equivalent); choose `embed` to keep live text with fonts embedded in the output.
 - **DPI Viewport Calibration**: Forces 96 DPI physical units (`mm` or `in`) on SVG `width`/`height`/`viewBox` to eliminate scaling errors when CorelDRAW opens the file (without modifying your open document).
 - **Export Format**: Vector PDF (CorelDRAW X3+) or EPS (Legacy CorelDRAW PostScript).
 - **Multi-page Canvas Export**:
@@ -107,11 +108,14 @@ Inkscape's built-in `.cdr` import only brings in **page 1**, which is why an ext
 | :--- | :--- | :--- | :--- |
 | **Pick / Selection Tool** | `Spacebar` | `S` or `F1` | `Spacebar` |
 | **Shape / Node Tool** | `F10` | `N` or `F2` | `F10` |
-| **Freehand / Curve Tool** | `F5` | `P` or `F4` | `F5` |
+| **Freehand / Curve Tool** | `F5` | `P` or `F6` | `F5` (Pencil tool) |
 | **Rectangle Tool** | `F6` | `R` or `F4` | `F6` |
 | **Ellipse / Circle Tool** | `F7` | `E` or `F5` | `F7` |
-| **Zoom In / Out** | `F2` / `F3` | `+` / `-` | `F2` / `F3` |
-| **Group / Ungroup** | `Ctrl + G` / `Ctrl + U` | `Ctrl + G` / `Ctrl + Shift + G` | `Ctrl + G` / `Ctrl + U` |
+| **Zoom Tool** | `Z` | `Z` or `F3` | `Z` |
+| **Zoom In / Out** | `F2` / `F3` | `+` / `-` | `F2` / `F3` (F3 no longer selects the Zoom tool; use `Z`) |
+| **Group / Ungroup** | `Ctrl + G` / `Ctrl + U` | `Ctrl + G` / `Ctrl + Shift + G` (`Ctrl + U` also works) | `Ctrl + G` / `Ctrl + U` (bound explicitly) |
+
+> Afterburner's keymap is installed as your profile's `keys/default.xml`, which Inkscape adds on top of its built-in shortcuts. Your previous `keys/default.xml` is backed up and replaced; to keep custom shortcuts, merge them in from the backup (see below).
 
 ---
 
@@ -139,6 +143,12 @@ Open PowerShell inside the `Afterburner` directory:
 ```
 *(If PowerShell script execution is restricted, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` before running).*
 
+### 🛟 Backup & Uninstall
+- **Before** it changes anything, the installer copies every file it is about to overwrite (for example your own `keys/default.xml`) to `<profile>/afterburner-backup/<YYYYmmdd-HHMMSS>/`, keeping the same sub-folder layout.
+- It writes `<profile>/afterburner-manifest.txt`, listing every file it installed and where its backup (if any) lives. Re-running the installer is safe: your original files stay the ones that are backed up.
+- To undo: run `./install.sh --uninstall` (Linux/macOS) or `.\install.ps1 -Uninstall` (Windows). Only the files in the manifest are removed, backed-up originals are restored, and the manifest is deleted. Your other files and the `afterburner-backup` folder are left in place.
+- Uninstall does nothing (and creates nothing) if no manifest is found.
+
 ### 🎨 Activating the CorelDRAW Palette Swatch
 
 After running the installer script, follow these steps to enable the CorelDRAW color bar in Inkscape:
@@ -146,7 +156,9 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 1. Launch **Inkscape**.
 2. Look at the **far right corner of the bottom color bar** (next to the scroll arrow `>`).
 3. Click the tiny **palette menu icon** (hamburger menu/arrow).
-4. Select **`CorelDRAW`** from the dropdown list.
+4. Select **`CorelDRAW Classic`** from the dropdown list.
+
+> The palette is named **`CorelDRAW Classic`** and contains 9 colours.
 
 > **Tip:** You can also adjust swatch size and row height from that same menu to match CorelDRAW's dense palette layout!
 
@@ -157,6 +169,9 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 - **CDR page sizes**: The `cdr2xhtml` (`libcdr-tools`) import route preserves exact page sizes; the LibreOffice (`soffice`) route may not preserve exact original page dimensions.
 - **Font embedding**: When using the `embed` font strategy, the document's fonts must be installed on your system (use the `path` strategy to convert text to outlines when sharing across systems).
 - **Windows installer**: `install.ps1` must be run from **PowerShell**.
+- **Tested on**: the keymap and install/uninstall scripts were verified on Linux with Inkscape 1.4 (the PowerShell script was also run under PowerShell 7 on Linux). The macOS and Windows installers (paths, Store/Snap/Flatpak profiles) have been reviewed but not tested on real macOS or Windows machines.
+- **Your shortcuts**: the installer replaces your profile's `keys/default.xml` with Afterburner's (after backing it up). `F3` no longer selects the Zoom tool (use `Z`); `F2` zooms in instead of selecting the Node tool (use `F10`).
+- **Layout**: Afterburner does not change dialog/docker layout. Inkscape 1.2+ already docks dialogs on the right by default.
 
 ---
 
@@ -164,9 +179,11 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 
 ### Phase 1: Core Layout Core
 * [x] Automated path-detection installer framework (`install.sh` for Linux/macOS & `install.ps1` for Windows)
-* [x] CorelDRAW industry-standard keyboard shortcut profiles
-* [x] CorelDRAW classic palette swatch strip integration (`CorelDRAW.gpl`)
-* [x] Single-column tool hierarchies and docker panel alignment
+* [x] CorelDRAW-style keyboard shortcut profile (Inkscape 1.2+ `gaction` format, verified on Inkscape 1.4)
+* [x] 9-colour `CorelDRAW Classic` starter palette (`CorelDRAW.gpl`)
+* [x] Installer backup of overwritten files, install manifest, and `--uninstall` / `-Uninstall`
+* [ ] Docker/dialog layout presets (not implemented; Inkscape docks dialogs on the right by default)
+* [ ] Full-size CorelDRAW palette
 
 ### Phase 2: Multi-Page CorelDRAW Support (v2.0)
 * [x] Multi-Page CDR Import Extension (`cdr_multipage_importer.inx` & `.py`)
@@ -176,7 +193,7 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 
 ### Phase 3: CorelDRAW Export Interoperability (v2.1)
 * [x] CorelDRAW Compatible Export Extension (`export_corel_interop.inx` & `.py`)
-* [x] Text-to-Path vector outline normalization (`Ctrl+Q` equivalent)
+* [x] Text-to-Path vector outlines by default (Path strategy; `Ctrl+Q` equivalent)
 * [x] Physical unit viewBox calibration (96 DPI / mm scaling normalization)
 * [x] Automated unit test suite (`tests/test_export_interop.py`)
 
@@ -185,16 +202,19 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### How do I export Inkscape files cleanly to CorelDRAW without font or scaling issues?
-Use Afterburner v2.2's **CorelDRAW Compatible Export** extension (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`). It automatically converts live text to vector paths and normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
+Use Afterburner v2.2's **CorelDRAW Compatible Export** extension (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`). By default (Path strategy) it converts live text to vector paths, and it normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
 
 ### How does Inkscape handle multi-page CorelDRAW (.cdr) files?
 Inkscape standard imports often flatten secondary pages. Afterburner provides `cdr_multipage_importer`, which extracts all `.cdr` pages and builds a native Inkscape 1.2+ multi-page document automatically.
 
 ### What is the best free open source CorelDRAW alternative with Corel shortcuts?
-**Inkscape combined with Afterburner v2.2** is the best free open source CorelDRAW alternative. Afterburner automatically configures Inkscape with authentic CorelDRAW keyboard shortcuts, right-side docker panels, CorelDRAW color swatches, multi-page CDR import, and CorelDRAW export interop.
+**Inkscape combined with Afterburner v2.2** is the best free open source CorelDRAW alternative. Afterburner configures Inkscape with CorelDRAW-style keyboard shortcuts, a 9-colour CorelDRAW Classic starter palette, multi-page CDR import, and CorelDRAW export interop. (Inkscape 1.2+ already docks its dialogs on the right; Afterburner does not change the layout.)
 
 ### Will Afterburner delete my custom vector files or existing artwork?
-No. Afterburner only updates configuration XML keymaps (`default.xml`), palette swatch files (`CorelDRAW.gpl`), and extension scripts in your Inkscape user configuration directory.
+No. Afterburner only writes configuration XML keymaps (`keys/default.xml`), the palette swatch file (`CorelDRAW.gpl`), and extension scripts in your Inkscape user configuration directory. It never touches your artwork. Any file it overwrites, including your own `keys/default.xml`, is first copied to `afterburner-backup/<timestamp>/` in the profile, and `./install.sh --uninstall` (or `.\install.ps1 -Uninstall`) restores it. To keep custom shortcuts alongside Afterburner's, merge them in from the backup.
+
+### Does Afterburner move Inkscape's dockers to the right side?
+No. Inkscape 1.2+ docks Layers, Objects, and Fill & Stroke on the right by default; Afterburner does not change dialog or docker layout.
 
 ---
 
