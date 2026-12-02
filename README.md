@@ -34,6 +34,7 @@ Looking for **free vector software that feels like CorelDRAW** without breaking 
 - [CorelDRAW Compatible Export Extension (v2.1)](#-coreldraw-compatible-export-extension-v21)
 - [How to Make Inkscape Work Like CorelDRAW for Free](#-how-to-make-inkscape-work-like-coreldraw-for-free)
   - [Activating the CorelDRAW Palette Swatch](#-activating-the-coreldraw-palette-swatch)
+  - [Requirements & Limitations](#-requirements--limitations)
 - [Roadmap & Status](#-roadmap--implementation)
 - [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
 - [License](#-license)
@@ -67,13 +68,17 @@ Inkscape is the leading free, open-source vector graphics editor, but transition
 ## 📤 CorelDRAW Compatible Export Extension (v2.1)
 
 Afterburner v2.1 introduces `export_corel_interop`, an Inkscape Python extension located under:
-`File -> Export -> CorelDRAW Compatible Export...` and `Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`.
+`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`.
 
 ### Features & Settings:
-- **Font Mapping Strategy**: Option to convert all text to vector paths/outlines (`Ctrl+Q` equivalent) or embed system fonts.
-- **DPI Viewport Calibration**: Forces 96 DPI physical units (`mm` or `in`) on SVG `width`/`height`/`viewBox` to eliminate scaling errors when CorelDRAW opens the file.
+- **Font Mapping Strategy**: Choose `path` to convert all text to vector paths/outlines (`Ctrl+Q` equivalent), or `embed` to keep live text with fonts embedded in the output.
+- **DPI Viewport Calibration**: Forces 96 DPI physical units (`mm` or `in`) on SVG `width`/`height`/`viewBox` to eliminate scaling errors when CorelDRAW opens the file (without modifying your open document).
 - **Export Format**: Vector PDF (CorelDRAW X3+) or EPS (Legacy CorelDRAW PostScript).
-- **Multi-page Canvas Export**: Exports all Inkscape canvas pages into a single multi-page PDF document stream.
+- **Multi-page Canvas Export**:
+  - **PDF (Multi-page ON)**: Exports one multi-page PDF containing every `<inkscape:page>` in order with its own correct page size (uses `pypdf`/`qpdf`/`pdfunite`, or falls back to Inkscape's native multi-page export).
+  - **PDF (Multi-page OFF)**: Exports the first page only.
+  - **EPS (Multi-page ON)**: Writes one EPS file per page (`name-p1.eps`, `name-p2.eps`, ...); when OFF, exports the first page only.
+- **Platform & Version Support**: Requires **Inkscape >= 1.2** and works on **Linux**, **macOS**, and **Windows**.
 
 ---
 
@@ -83,10 +88,16 @@ Afterburner introduces `cdr_multipage_importer`, an Inkscape Python extension lo
 `Extensions -> Afterburner -> CorelDRAW Tools -> Multi-Page CDR Import`.
 
 ### How it Works:
-1. Converts multi-page `.cdr` documents using `libcdr-tools` or `soffice` / `libreoffice` headless converters.
-2. Splits pages cleanly via `pdftocairo` / `pdf2svg`.
-3. Constructs native Inkscape 1.2+ multi-page SVG DOM elements (`<inkscape:page x="..." y="0" width="..." height="..." label="Page N" />`).
+1. Converts multi-page `.cdr` documents using `cdr2xhtml` (`libcdr-tools`, exact page sizes) or headless LibreOffice (`soffice` / `libreoffice` -> PDF).
+2. Splits PDF pages cleanly via `pdftocairo`, `pdf2svg`, or Inkscape's own PDF import (when using the LibreOffice route).
+3. Constructs native Inkscape 1.2+ multi-page SVG DOM elements (`<inkscape:page x="..." y="0" width="..." height="..." inkscape:label="Page N" />`).
 4. Wraps page vector graphics into individual layer groups (`<g inkscape:groupmode="layer" inkscape:label="Page N Content">`).
+
+### External Converter Requirements (by OS):
+Inkscape's built-in `.cdr` import only brings in **page 1**, which is why an external converter is required for multi-page `.cdr` extraction (without one installed, the extension reports a clear error instead of silently importing only page 1):
+- **Linux**: `libcdr-tools` (`cdr2xhtml`) **or** LibreOffice (`soffice`).
+- **macOS**: LibreOffice (or `libcdr` via Homebrew).
+- **Windows**: LibreOffice.
 
 ---
 
@@ -139,6 +150,14 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 
 > **Tip:** You can also adjust swatch size and row height from that same menu to match CorelDRAW's dense palette layout!
 
+### 📋 Requirements & Limitations
+- **Inkscape >= 1.2**: Required for native `<inkscape:page>` multi-page documents and CorelDRAW-compatible export.
+- **Optional PDF merge tools (`pypdf` / `qpdf` / `pdfunite`)**: Recommended for multi-page PDF assembly with exact per-page dimensions; if none are installed, export falls back to Inkscape's native multi-page PDF export.
+- **EPS bounding boxes**: Exported EPS `BoundingBox` bounds are tight to the drawn content on each page (standard EPS behavior).
+- **CDR page sizes**: The `cdr2xhtml` (`libcdr-tools`) import route preserves exact page sizes; the LibreOffice (`soffice`) route may not preserve exact original page dimensions.
+- **Font embedding**: When using the `embed` font strategy, the document's fonts must be installed on your system (use the `path` strategy to convert text to outlines when sharing across systems).
+- **Windows installer**: `install.ps1` must be run from **PowerShell**.
+
 ---
 
 ## 🚀 Roadmap & Implementation
@@ -166,7 +185,7 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### How do I export Inkscape files cleanly to CorelDRAW without font or scaling issues?
-Use Afterburner v2.1's **CorelDRAW Compatible Export** extension (`File -> Export -> CorelDRAW Compatible Export...`). It automatically converts live text to vector paths and normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
+Use Afterburner v2.1's **CorelDRAW Compatible Export** extension (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`). It automatically converts live text to vector paths and normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
 
 ### How does Inkscape handle multi-page CorelDRAW (.cdr) files?
 Inkscape standard imports often flatten secondary pages. Afterburner provides `cdr_multipage_importer`, which extracts all `.cdr` pages and builds a native Inkscape 1.2+ multi-page document automatically.

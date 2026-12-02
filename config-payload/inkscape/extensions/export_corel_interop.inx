@@ -3,21 +3,21 @@
     <name>CorelDRAW Compatible Export</name>
     <id>org.afterburner.export.corel.interop</id>
 
-    <param name="output_path" type="path" mode="file" filetypes="pdf,eps" _gui-text="Export Destination Path:"></param>
+    <param name="output_path" type="path" mode="file_new" filetypes="pdf,eps" gui-text="Export Destination Path:"></param>
 
-    <param name="font_strategy" type="optiongroup" appearance="combo" _gui-text="Font Mapping Strategy:">
-        <option value="path">Convert All Text to Paths (Outlines / Curves - Ctrl+Q)</option>
-        <option value="embed">Embed Original System Fonts</option>
+    <param name="font_strategy" type="optiongroup" appearance="combo" gui-text="Font Strategy:">
+        <option value="path">Convert All Text to Paths (Outlines / Curves)</option>
+        <option value="embed">Keep Live Text with Embedded Fonts</option>
     </param>
 
-    <param name="dpi_normalization" type="bool" _gui-text="Force Standard 96 DPI / Physical Units (mm/in)">true</param>
+    <param name="dpi_normalization" type="bool" gui-text="Normalize Viewport to Physical Millimeters (96 DPI)">true</param>
 
-    <param name="export_format" type="optiongroup" appearance="combo" _gui-text="Export Format:">
-        <option value="pdf">PDF (Vector Interop - CorelDRAW X3+)</option>
-        <option value="eps">EPS (Legacy CorelDRAW PostScript)</option>
+    <param name="export_format" type="optiongroup" appearance="combo" gui-text="Export Format:">
+        <option value="pdf">PDF (Multi-Page Vector Interop - CorelDRAW X3+)</option>
+        <option value="eps">EPS (PostScript - multi-page writes one file per page: name-p1.eps)</option>
     </param>
 
-    <param name="export_multipage" type="bool" _gui-text="Export All Inkscape Pages into Multi-Page Document">true</param>
+    <param name="export_multipage" type="bool" gui-text="Export All Inkscape Pages (Multi-Page PDF, or one file per page for EPS: name-p1.eps)">true</param>
 
     <effect>
         <object-type>all</object-type>
