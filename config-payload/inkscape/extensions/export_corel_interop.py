@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Afterburner v2.1: CorelDRAW Interoperable Export Extension for Inkscape
+Afterburner v2.2: CorelDRAW Interoperable Export Extension for Inkscape
 ----------------------------------------------------------------------
 Normalizes Inkscape SVG document viewports to physical millimeters (96 DPI),
 handles text-to-path vs. font embedding via Inkscape CLI, and exports

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Afterburner v2.1: Multi-Page CorelDRAW (.cdr) Importer for Inkscape
+Afterburner v2.2: Multi-Page CorelDRAW (.cdr) Importer for Inkscape
 ------------------------------------------------------------------
 Extracts multi-page CorelDRAW (.cdr) documents using libcdr-tools (cdr2xhtml)
 or LibreOffice + per-page PDF-to-SVG splitting (pdftocairo / pdf2svg / Inkscape),

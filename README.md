@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/NeerajKinger-dev/Afterburner/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/Version-v2.1--release-red.svg" alt="Version: v2.1">
+  <img src="https://img.shields.io/badge/Version-v2.2--release-red.svg" alt="Version: v2.2">
   <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg" alt="Platform: Linux | macOS | Windows">
   <img src="https://img.shields.io/badge/Inkscape-1.2%2B-orange.svg" alt="Inkscape 1.2+ Supported">
   <img src="https://img.shields.io/badge/CorelDRAW-Interop-purple.svg" alt="CorelDRAW Interop Suite">
@@ -22,7 +22,7 @@
 
 Looking for **free vector software that feels like CorelDRAW** without breaking your workflow or muscle memory? 
 
-**Afterburner v2.1** is an automated workspace engine and extension suite that instantly transforms **Inkscape** into the ultimate **free open source CorelDRAW alternative**. By injecting native CorelDRAW keymappings, right-hand docker panel alignment, the iconic `CorelDRAW.gpl` color swatch strip, a **Multi-Page CorelDRAW (.cdr) Import Extension**, and a **CorelDRAW Compatible Export Extension**, Afterburner provides a zero-learning-curve transition for vector designers, illustrators, and print shops migrating to open-source software on **Linux**, **macOS**, and **Windows**.
+**Afterburner v2.2** is an automated workspace engine and extension suite that instantly transforms **Inkscape** into the ultimate **free open source CorelDRAW alternative**. By injecting native CorelDRAW keymappings, right-hand docker panel alignment, the iconic `CorelDRAW.gpl` color swatch strip, a **Multi-Page CorelDRAW (.cdr) Import Extension**, and a **CorelDRAW Compatible Export Extension**, Afterburner provides a zero-learning-curve transition for vector designers, illustrators, and print shops migrating to open-source software on **Linux**, **macOS**, and **Windows**.
 
 ---
 
@@ -185,13 +185,13 @@ After running the installer script, follow these steps to enable the CorelDRAW c
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### How do I export Inkscape files cleanly to CorelDRAW without font or scaling issues?
-Use Afterburner v2.1's **CorelDRAW Compatible Export** extension (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`). It automatically converts live text to vector paths and normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
+Use Afterburner v2.2's **CorelDRAW Compatible Export** extension (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`). It automatically converts live text to vector paths and normalizes SVG viewport physical units (`mm`) to prevent font substitution and scaling errors in CorelDRAW.
 
 ### How does Inkscape handle multi-page CorelDRAW (.cdr) files?
 Inkscape standard imports often flatten secondary pages. Afterburner provides `cdr_multipage_importer`, which extracts all `.cdr` pages and builds a native Inkscape 1.2+ multi-page document automatically.
 
 ### What is the best free open source CorelDRAW alternative with Corel shortcuts?
-**Inkscape combined with Afterburner v2.1** is the best free open source CorelDRAW alternative. Afterburner automatically configures Inkscape with authentic CorelDRAW keyboard shortcuts, right-side docker panels, CorelDRAW color swatches, multi-page CDR import, and CorelDRAW export interop.
+**Inkscape combined with Afterburner v2.2** is the best free open source CorelDRAW alternative. Afterburner automatically configures Inkscape with authentic CorelDRAW keyboard shortcuts, right-side docker panels, CorelDRAW color swatches, multi-page CDR import, and CorelDRAW export interop.
 
 ### Will Afterburner delete my custom vector files or existing artwork?
 No. Afterburner only updates configuration XML keymaps (`default.xml`), palette swatch files (`CorelDRAW.gpl`), and extension scripts in your Inkscape user configuration directory.

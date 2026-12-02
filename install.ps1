@@ -24,7 +24,7 @@ Write-Host " ██╔══██║██╔══╝     ██║   ██�
 Write-Host " ██║  ██║██║        ██║   ███████╗██║  ██║██████╔╝╚██████╔╝██║  ██║██║ ╚████║███████╗██║  ██║" -ForegroundColor Red
 Write-Host " ╚═╝  ╚═╝╚═╝        ╚═╝   ╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝" -ForegroundColor Red
 Write-Host ""
-Write-Host "  🔥 CorelDRAW to Inkscape Workspace Engine | v2.1 Release" -ForegroundColor DarkYellow
+Write-Host "  🔥 CorelDRAW to Inkscape Workspace Engine | v2.2 Release" -ForegroundColor DarkYellow
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
 Write-Host ""
 
@@ -214,14 +214,14 @@ if ($PatchedPaths.Count -eq 0) {
     Write-Host "  ⚠ [ WARN ]  No existing Inkscape profile found. Initializing default: $normDefault" -ForegroundColor Yellow
     Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir
     $PatchedPaths.Add($normDefault)
-    Write-Host "  ✔ [ SUCCESS ] Created profile & injected Afterburner v2.1 payload." -ForegroundColor Green
+    Write-Host "  ✔ [ SUCCESS ] Created profile & injected Afterburner v2.2 payload." -ForegroundColor Green
     Write-Host ""
 }
 
 Show-RuntimeToolWarnings
 
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
-Write-Host "  🚀 [ COMPLETE ] Afterburner v2.1 injected successfully!" -ForegroundColor Green
+Write-Host "  🚀 [ COMPLETE ] Afterburner v2.2 injected successfully!" -ForegroundColor Green
 if ($PatchedPaths.Count -gt 0) {
     Write-Host "  Patched profile path(s):" -ForegroundColor Cyan
     foreach ($p in $PatchedPaths) {

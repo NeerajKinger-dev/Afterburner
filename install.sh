@@ -40,7 +40,7 @@ draw_banner() {
  ╚═╝  ╚═╝╚═╝        ╚═╝   ╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝
 EOF
     echo -e "${RST}"
-    echo -e "  ${FIRE_ORANGE}🔥 CorelDRAW to Inkscape Workspace Engine${RST} ${DIM_GRAY}|${RST} ${NEON_CYAN}v2.1 Release${RST}"
+    echo -e "  ${FIRE_ORANGE}🔥 CorelDRAW to Inkscape Workspace Engine${RST} ${DIM_GRAY}|${RST} ${NEON_CYAN}v2.2 Release${RST}"
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
     echo ""
 }
@@ -190,7 +190,7 @@ deploy_inkscape_patch() {
         log_warn "No active Inkscape installation paths found."
         log_info "Initializing default Inkscape profile path: ${BRIGHT_WHITE}${default_path}${RST}"
         install_to_profile "$default_path" "$source_inkscape"
-        log_success "Created profile & injected Afterburner v2.1 payload."
+        log_success "Created profile & injected Afterburner v2.2 payload."
         echo ""
     fi
 }
@@ -242,7 +242,7 @@ main() {
     check_runtime_tools
 
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
-    echo -e "  ${EMERALD_GREEN}🚀 [ COMPLETE ] Afterburner v2.1 injected successfully!${RST}"
+    echo -e "  ${EMERALD_GREEN}🚀 [ COMPLETE ] Afterburner v2.2 injected successfully!${RST}"
     if (( ${#PATCHED_PATHS[@]} > 0 )); then
         echo -e "  ${NEON_CYAN}Patched profile path(s):${RST}"
         local patched_path

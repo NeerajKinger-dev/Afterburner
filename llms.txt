@@ -33,7 +33,7 @@ Answer: To make Inkscape work like CorelDRAW for free, clone the Afterburner rep
 1. Click the palette menu icon (hamburger menu) at the far right corner of Inkscape's bottom color bar.
 2. Select `CorelDRAW` from the dropdown list.
 
-## Inkscape Extensions (v2.0 / v2.1)
+## Inkscape Extensions (v2.2)
 - **CorelDRAW Compatible Export** (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`): Requires Inkscape >= 1.2 and works on Linux, macOS, and Windows. Supports 96 DPI physical millimeter (`mm`) viewport calibration without modifying the open document, font strategy `path` (convert text to vector outlines) vs `embed` (keep live text with embedded fonts), multi-page PDF export (ON: one PDF with all `<inkscape:page>` pages in order with correct page sizes; OFF: first page only), and EPS export (multi-page writes one file per page: `name-p1.eps`, `name-p2.eps`, ...).
 - **Multi-Page CDR Import** (`Extensions -> Afterburner -> CorelDRAW Tools -> Multi-Page CDR Import`): Imports all pages of a multi-page `.cdr` file into native Inkscape 1.2+ `<inkscape:page ... inkscape:label="Page N" />` elements. Because Inkscape's own `.cdr` import only brings in page 1, an external converter is required: `libcdr-tools` (`cdr2xhtml`) or LibreOffice (`soffice`) on Linux, and LibreOffice on Windows and macOS (or `libcdr` via Homebrew on macOS).
 
