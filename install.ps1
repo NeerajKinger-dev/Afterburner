@@ -3,6 +3,10 @@
 # Targets: Inkscape (CorelDRAW Profile) across Windows profile locations
 # ==============================================================================
 
+param(
+    [switch]$Uninstall
+)
+
 $ErrorActionPreference = "Stop"
 
 try {
@@ -29,13 +33,9 @@ Write-Host "  ──────────────────────
 Write-Host ""
 
 $PayloadDir = Join-Path -Path $PSScriptRoot -ChildPath "config-payload\inkscape"
-
-if (-not (Test-Path -LiteralPath $PayloadDir -PathType Container)) {
-    Write-Host "  ✖ [ ERROR ] Payload directory '$PayloadDir' not found." -ForegroundColor Red
-    Write-Host "  ✖ [ ERROR ] Please run this script from the root of the Afterburner folder." -ForegroundColor Red
-    Write-Host ""
-    exit 1
-}
+$ManifestFileName = "afterburner-manifest.txt"
+$ManifestHeader = "# Afterburner install manifest v1"
+$BackupRootDirName = "afterburner-backup"
 
 function Get-NormalizedProfilePath {
     param(
@@ -64,33 +64,164 @@ function Test-PathInList {
     return $false
 }
 
-function Copy-FilteredDirectory {
+function Test-SafeRelativePath {
+    param(
+        [string]$RelativePath
+    )
+    if ([string]::IsNullOrWhiteSpace($RelativePath)) {
+        return $false
+    }
+    if ($RelativePath.StartsWith("/") -or $RelativePath.StartsWith("\")) {
+        return $false
+    }
+    if ([System.IO.Path]::IsPathRooted($RelativePath)) {
+        return $false
+    }
+    $segments = $RelativePath -split '[/\\]'
+    foreach ($seg in $segments) {
+        if ($seg -eq "." -or $seg -eq ".." -or $seg.Contains(":")) {
+            return $false
+        }
+    }
+    return $true
+}
+
+function Convert-RelPathToLocal {
     param(
         [Parameter(Mandatory = $true)]
-        [string]$SourceDir,
+        [string]$BaseDir,
         [Parameter(Mandatory = $true)]
-        [string]$DestinationDir
+        [string]$RelativePath
     )
+    $nativeRel = $RelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar
+    return (Join-Path -Path $BaseDir -ChildPath $nativeRel)
+}
 
-    if (-not (Test-Path -LiteralPath $SourceDir -PathType Container)) {
+function Add-PayloadFilesRecursive {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$BaseDir,
+        [Parameter(Mandatory = $true)]
+        [string]$RelPrefix,
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$Collector
+    )
+    $srcDir = Convert-RelPathToLocal -BaseDir $BaseDir -RelativePath $RelPrefix
+    if (-not (Test-Path -LiteralPath $srcDir -PathType Container)) {
         return
     }
-
-    New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
-
-    $items = @(Get-ChildItem -LiteralPath $SourceDir -Force | Where-Object {
+    $items = @(Get-ChildItem -LiteralPath $srcDir -Force | Where-Object {
         $_.Name -ine "__pycache__" -and $_.Name -inotlike "*.pyc"
-    })
+    } | Sort-Object -Property Name)
     foreach ($item in $items) {
         if ($null -eq $item) {
             continue
         }
-        $destPath = Join-Path -Path $DestinationDir -ChildPath $item.Name
+        $relPath = "$RelPrefix/$($item.Name)"
         if ($item.PSIsContainer) {
-            Copy-FilteredDirectory -SourceDir $item.FullName -DestinationDir $destPath
+            Add-PayloadFilesRecursive -BaseDir $BaseDir -RelPrefix $relPath -Collector $Collector
         } else {
-            Copy-Item -LiteralPath $item.FullName -Destination $destPath -Force
+            $Collector.Add($relPath)
         }
+    }
+}
+
+function Read-AfterburnerManifest {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath
+    )
+    $entries = New-Object System.Collections.Generic.List[PSCustomObject]
+    if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
+        return ,$entries
+    }
+    $lines = [System.IO.File]::ReadAllLines($ManifestPath, [System.Text.Encoding]::UTF8)
+    foreach ($rawLine in $lines) {
+        $line = $rawLine.TrimEnd("`r")
+        if ([string]::IsNullOrEmpty($line) -or $line.StartsWith("#")) {
+            continue
+        }
+        $parts = $line -split '\|', 3
+        if ($parts.Length -eq 3 -and $parts[0] -eq "FILE" -and (-not [string]::IsNullOrEmpty($parts[1]))) {
+            $entries.Add([PSCustomObject]@{
+                RelPath       = $parts[1]
+                BackupRelPath = $parts[2]
+            })
+        }
+    }
+    return ,$entries
+}
+
+function Test-ManifestHasRelPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[PSCustomObject]]$Entries,
+        [Parameter(Mandatory = $true)]
+        [string]$RelPath
+    )
+    foreach ($entry in $Entries) {
+        if ($entry.RelPath -ieq $RelPath) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Write-AfterburnerManifest {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ManifestPath,
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[PSCustomObject]]$Entries
+    )
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add($ManifestHeader)
+    foreach ($entry in $Entries) {
+        $lines.Add("FILE|$($entry.RelPath)|$($entry.BackupRelPath)")
+    }
+    $content = ($lines -join "`n") + "`n"
+    $tmpPath = "$ManifestPath.tmp.$PID"
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($tmpPath, $content, $utf8NoBom)
+    Move-Item -LiteralPath $tmpPath -Destination $ManifestPath -Force
+}
+
+function Remove-EmptyParentDirectories {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$DirectoryPath,
+        [Parameter(Mandatory = $true)]
+        [string]$StopRoot
+    )
+    $current = Get-NormalizedProfilePath -Path $DirectoryPath
+    $root = Get-NormalizedProfilePath -Path $StopRoot
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    $rootPrefix = "$root$sep"
+
+    while ((-not [string]::IsNullOrWhiteSpace($current)) -and ($current -ine $root)) {
+        if (-not $current.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+            break
+        }
+        if (-not (Test-Path -LiteralPath $current -PathType Container)) {
+            break
+        }
+        $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction SilentlyContinue)
+        if ($children.Count -gt 0) {
+            break
+        }
+        try {
+            Remove-Item -LiteralPath $current -Force
+        } catch {
+            break
+        }
+        $current = Split-Path -Path $current -Parent
+        if ([string]::IsNullOrWhiteSpace($current)) {
+            break
+        }
+        $current = Get-NormalizedProfilePath -Path $current
     }
 }
 
@@ -99,22 +230,154 @@ function Install-InkscapeProfile {
         [Parameter(Mandatory = $true)]
         [string]$TargetProfileDir,
         [Parameter(Mandatory = $true)]
-        [string]$SourcePayloadDir
+        [string]$SourcePayloadDir,
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$BackupDirs
     )
 
-    if (-not (Test-Path -LiteralPath $TargetProfileDir -PathType Container)) {
-        New-Item -ItemType Directory -Path $TargetProfileDir -Force | Out-Null
+    $normTarget = Get-NormalizedProfilePath -Path $TargetProfileDir
+    $manifestPath = Join-Path -Path $normTarget -ChildPath $ManifestFileName
+    $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $backupRelRoot = "$BackupRootDirName/$timestamp"
+    $backupAbsRoot = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $backupRelRoot
+    $backedUpCount = 0
+
+    # Collect payload relative file paths (skipping __pycache__ and *.pyc)
+    $payloadFiles = New-Object System.Collections.Generic.List[string]
+    foreach ($subDir in @("keys", "palettes", "extensions")) {
+        Add-PayloadFilesRecursive -BaseDir $SourcePayloadDir -RelPrefix $subDir -Collector $payloadFiles
     }
 
-    foreach ($subDir in @("keys", "palettes", "extensions")) {
-        $targetSubDir = Join-Path -Path $TargetProfileDir -ChildPath $subDir
-        New-Item -ItemType Directory -Path $targetSubDir -Force | Out-Null
+    # Load any existing manifest so re-running install keeps original backup records
+    $manifestEntries = Read-AfterburnerManifest -ManifestPath $manifestPath
 
-        $sourceSubDir = Join-Path -Path $SourcePayloadDir -ChildPath $subDir
-        if (Test-Path -LiteralPath $sourceSubDir -PathType Container) {
-            Copy-FilteredDirectory -SourceDir $sourceSubDir -DestinationDir $targetSubDir
+    # Phase 1: Backup pre-existing files before copying anything
+    foreach ($relPath in $payloadFiles) {
+        if (Test-ManifestHasRelPath -Entries $manifestEntries -RelPath $relPath) {
+            continue
+        }
+        $dstFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $relPath
+        if (Test-Path -LiteralPath $dstFile -PathType Leaf) {
+            $backupRel = "$backupRelRoot/$relPath"
+            $backupFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $backupRel
+            $backupParent = Split-Path -Path $backupFile -Parent
+            New-Item -ItemType Directory -Path $backupParent -Force | Out-Null
+            Copy-Item -LiteralPath $dstFile -Destination $backupFile -Force
+            $manifestEntries.Add([PSCustomObject]@{
+                RelPath       = $relPath
+                BackupRelPath = $backupRel
+            })
+            $backedUpCount++
+        } else {
+            $manifestEntries.Add([PSCustomObject]@{
+                RelPath       = $relPath
+                BackupRelPath = ""
+            })
         }
     }
+
+    if ($backedUpCount -gt 0) {
+        $BackupDirs.Add($backupAbsRoot)
+        Write-Host "  ℹ [ INFO ]  Backed up $backedUpCount pre-existing file(s) to: $backupAbsRoot" -ForegroundColor Cyan
+    }
+
+    # Phase 2: Create profile subdirectories and copy payload files
+    if (-not (Test-Path -LiteralPath $normTarget -PathType Container)) {
+        New-Item -ItemType Directory -Path $normTarget -Force | Out-Null
+    }
+    foreach ($subDir in @("keys", "palettes", "extensions")) {
+        $targetSubDir = Join-Path -Path $normTarget -ChildPath $subDir
+        New-Item -ItemType Directory -Path $targetSubDir -Force | Out-Null
+    }
+    foreach ($relPath in $payloadFiles) {
+        $srcFile = Convert-RelPathToLocal -BaseDir $SourcePayloadDir -RelativePath $relPath
+        $dstFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $relPath
+        $dstParent = Split-Path -Path $dstFile -Parent
+        if (-not (Test-Path -LiteralPath $dstParent -PathType Container)) {
+            New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
+        }
+        Copy-Item -LiteralPath $srcFile -Destination $dstFile -Force
+    }
+
+    # Phase 3: Write manifest
+    Write-AfterburnerManifest -ManifestPath $manifestPath -Entries $manifestEntries
+}
+
+function Uninstall-InkscapeProfile {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TargetProfileDir,
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$PreservedBackupRoots
+    )
+
+    $normTarget = Get-NormalizedProfilePath -Path $TargetProfileDir
+    $manifestPath = Join-Path -Path $normTarget -ChildPath $ManifestFileName
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        return $false
+    }
+
+    Write-Host "  🔥 [ PATCH ] Found Afterburner manifest: $manifestPath" -ForegroundColor DarkYellow
+
+    $entries = Read-AfterburnerManifest -ManifestPath $manifestPath
+    $restoredCount = 0
+    $removedCount = 0
+
+    foreach ($entry in $entries) {
+        $relPath = $entry.RelPath
+        $backupRel = $entry.BackupRelPath
+
+        if (-not (Test-SafeRelativePath -RelativePath $relPath)) {
+            Write-Host "  ⚠ [ WARN ]  Skipping unsafe manifest path: $relPath" -ForegroundColor Yellow
+            continue
+        }
+
+        $dstFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $relPath
+
+        if (-not [string]::IsNullOrEmpty($backupRel)) {
+            if (-not (Test-SafeRelativePath -RelativePath $backupRel)) {
+                Write-Host "  ⚠ [ WARN ]  Skipping unsafe backup path for '$relPath': $backupRel" -ForegroundColor Yellow
+                continue
+            }
+            $backupFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $backupRel
+            if (Test-Path -LiteralPath $backupFile -PathType Leaf) {
+                $dstParent = Split-Path -Path $dstFile -Parent
+                if (-not (Test-Path -LiteralPath $dstParent -PathType Container)) {
+                    New-Item -ItemType Directory -Path $dstParent -Force | Out-Null
+                }
+                Copy-Item -LiteralPath $backupFile -Destination $dstFile -Force
+                $restoredCount++
+            } else {
+                Write-Host "  ⚠ [ WARN ]  Backup file missing for '$relPath': $backupFile" -ForegroundColor Yellow
+                if (Test-Path -LiteralPath $dstFile -PathType Leaf) {
+                    Remove-Item -LiteralPath $dstFile -Force
+                    $removedCount++
+                    Remove-EmptyParentDirectories -DirectoryPath (Split-Path -Path $dstFile -Parent) -StopRoot $normTarget
+                }
+            }
+        } else {
+            if (Test-Path -LiteralPath $dstFile -PathType Leaf) {
+                Remove-Item -LiteralPath $dstFile -Force
+                $removedCount++
+                Remove-EmptyParentDirectories -DirectoryPath (Split-Path -Path $dstFile -Parent) -StopRoot $normTarget
+            }
+        }
+    }
+
+    Remove-Item -LiteralPath $manifestPath -Force
+
+    Write-Host "  ✔ [ SUCCESS ] Restored $restoredCount original file(s) and removed $removedCount Afterburner file(s)." -ForegroundColor Green
+
+    $backupRootPath = Join-Path -Path $normTarget -ChildPath $BackupRootDirName
+    if (Test-Path -LiteralPath $backupRootPath -PathType Container) {
+        Write-Host "  ℹ [ INFO ]  Backup directory preserved at: $backupRootPath" -ForegroundColor Cyan
+        $PreservedBackupRoots.Add($backupRootPath)
+    }
+    Write-Host ""
+
+    return $true
 }
 
 function Test-ToolAvailable {
@@ -158,11 +421,87 @@ function Show-RuntimeToolWarnings {
     }
 }
 
+$DefaultProfile = if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
+    Join-Path -Path $env:APPDATA -ChildPath "inkscape"
+} else {
+    ""
+}
+
+if ($Uninstall) {
+    Write-Host "  ℹ [ INFO ]  Scanning active Windows environment for Afterburner installation manifests..." -ForegroundColor Cyan
+    Write-Host ""
+
+    $UninstalledPaths = New-Object System.Collections.Generic.List[string]
+    $PreservedBackupRoots = New-Object System.Collections.Generic.List[string]
+
+    # 1. Check INKSCAPE_PROFILE_DIR override first (never create directories)
+    if (-not [string]::IsNullOrWhiteSpace($env:INKSCAPE_PROFILE_DIR)) {
+        $overrideProfile = Get-NormalizedProfilePath -Path $env:INKSCAPE_PROFILE_DIR
+        if (Uninstall-InkscapeProfile -TargetProfileDir $overrideProfile -PreservedBackupRoots $PreservedBackupRoots) {
+            $UninstalledPaths.Add($overrideProfile)
+        }
+    }
+
+    # 2. Check standard %APPDATA%\inkscape profile
+    if ((-not [string]::IsNullOrWhiteSpace($DefaultProfile)) -and (-not (Test-PathInList -Candidate $DefaultProfile -List $UninstalledPaths))) {
+        $normDefault = Get-NormalizedProfilePath -Path $DefaultProfile
+        if (Uninstall-InkscapeProfile -TargetProfileDir $normDefault -PreservedBackupRoots $PreservedBackupRoots) {
+            $UninstalledPaths.Add($normDefault)
+        }
+    }
+
+    # 3. Check Microsoft Store Inkscape package profile(s)
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $packagesRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath "Packages"
+        if (Test-Path -LiteralPath $packagesRoot -PathType Container) {
+            $storePackages = @(Get-ChildItem -LiteralPath $packagesRoot -Filter "*Inkscape*" -Directory -ErrorAction SilentlyContinue)
+            foreach ($pkg in $storePackages) {
+                if ($null -ne $pkg) {
+                    $storeProfile = Get-NormalizedProfilePath -Path (Join-Path -Path $pkg.FullName -ChildPath "LocalCache\Roaming\inkscape")
+                    if (-not (Test-PathInList -Candidate $storeProfile -List $UninstalledPaths)) {
+                        if (Uninstall-InkscapeProfile -TargetProfileDir $storeProfile -PreservedBackupRoots $PreservedBackupRoots) {
+                            $UninstalledPaths.Add($storeProfile)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
+    if ($UninstalledPaths.Count -eq 0) {
+        Write-Host "  ℹ [ UNINSTALL ] No Afterburner installation manifest found; nothing to uninstall." -ForegroundColor Cyan
+    } else {
+        Write-Host "  ✔ [ UNINSTALL COMPLETE ] Afterburner removed successfully." -ForegroundColor Green
+        Write-Host "  Uninstalled from profile path(s):" -ForegroundColor Cyan
+        foreach ($p in $UninstalledPaths) {
+            Write-Host "    - $p" -ForegroundColor White
+        }
+        if ($PreservedBackupRoots.Count -gt 0) {
+            Write-Host "  Backup directory preserved at:" -ForegroundColor Cyan
+            foreach ($b in $PreservedBackupRoots) {
+                Write-Host "    - $b" -ForegroundColor White
+            }
+        }
+        Write-Host "  👉 Restart Inkscape to apply changes." -ForegroundColor DarkYellow
+    }
+    Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
+    Write-Host ""
+    exit 0
+}
+
+if (-not (Test-Path -LiteralPath $PayloadDir -PathType Container)) {
+    Write-Host "  ✖ [ ERROR ] Payload directory '$PayloadDir' not found." -ForegroundColor Red
+    Write-Host "  ✖ [ ERROR ] Please run this script from the root of the Afterburner folder." -ForegroundColor Red
+    Write-Host ""
+    exit 1
+}
+
 Write-Host "  ℹ [ INFO ]  Scanning active Windows environment for Inkscape profiles..." -ForegroundColor Cyan
 Write-Host ""
 
 $PatchedPaths = New-Object System.Collections.Generic.List[string]
-$DefaultProfile = Join-Path -Path $env:APPDATA -ChildPath "inkscape"
+$BackupDirs = New-Object System.Collections.Generic.List[string]
 
 # 1. Honor INKSCAPE_PROFILE_DIR override if set and non-empty
 if (-not [string]::IsNullOrWhiteSpace($env:INKSCAPE_PROFILE_DIR)) {
@@ -172,17 +511,17 @@ if (-not [string]::IsNullOrWhiteSpace($env:INKSCAPE_PROFILE_DIR)) {
     } else {
         Write-Host "  ℹ [ INFO ]  INKSCAPE_PROFILE_DIR is set; initializing profile: $overrideProfile" -ForegroundColor Cyan
     }
-    Install-InkscapeProfile -TargetProfileDir $overrideProfile -SourcePayloadDir $PayloadDir
+    Install-InkscapeProfile -TargetProfileDir $overrideProfile -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($overrideProfile)
     Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
     Write-Host ""
 }
 
 # 2. Detect existing standard %APPDATA%\inkscape profile
-if ((Test-Path -LiteralPath $DefaultProfile -PathType Container) -and (-not (Test-PathInList -Candidate $DefaultProfile -List $PatchedPaths))) {
+if ((-not [string]::IsNullOrWhiteSpace($DefaultProfile)) -and (Test-Path -LiteralPath $DefaultProfile -PathType Container) -and (-not (Test-PathInList -Candidate $DefaultProfile -List $PatchedPaths))) {
     $normDefault = Get-NormalizedProfilePath -Path $DefaultProfile
     Write-Host "  🔥 [ PATCH ] Found target Inkscape profile: $normDefault" -ForegroundColor DarkYellow
-    Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir
+    Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($normDefault)
     Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
     Write-Host ""
@@ -198,7 +537,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
                 $storeProfile = Get-NormalizedProfilePath -Path (Join-Path -Path $pkg.FullName -ChildPath "LocalCache\Roaming\inkscape")
                 if (-not (Test-PathInList -Candidate $storeProfile -List $PatchedPaths)) {
                     Write-Host "  🔥 [ PATCH ] Found Microsoft Store Inkscape profile: $storeProfile" -ForegroundColor DarkYellow
-                    Install-InkscapeProfile -TargetProfileDir $storeProfile -SourcePayloadDir $PayloadDir
+                    Install-InkscapeProfile -TargetProfileDir $storeProfile -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
                     $PatchedPaths.Add($storeProfile)
                     Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
                     Write-Host ""
@@ -209,10 +548,10 @@ if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
 }
 
 # 4. Fallback: create and deploy to default %APPDATA%\inkscape if no profile was found
-if ($PatchedPaths.Count -eq 0) {
+if ($PatchedPaths.Count -eq 0 -and (-not [string]::IsNullOrWhiteSpace($DefaultProfile))) {
     $normDefault = Get-NormalizedProfilePath -Path $DefaultProfile
     Write-Host "  ⚠ [ WARN ]  No existing Inkscape profile found. Initializing default: $normDefault" -ForegroundColor Yellow
-    Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir
+    Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($normDefault)
     Write-Host "  ✔ [ SUCCESS ] Created profile & injected Afterburner v2.2 payload." -ForegroundColor Green
     Write-Host ""
@@ -228,6 +567,13 @@ if ($PatchedPaths.Count -gt 0) {
         Write-Host "    - $p" -ForegroundColor White
     }
 }
+if ($BackupDirs.Count -gt 0) {
+    Write-Host "  Backup location(s):" -ForegroundColor Cyan
+    foreach ($b in $BackupDirs) {
+        Write-Host "    - $b" -ForegroundColor White
+    }
+}
+Write-Host "  To uninstall and restore backups: .\install.ps1 -Uninstall" -ForegroundColor Cyan
 Write-Host "  👉 Restart Inkscape to activate your CorelDRAW workspace & extensions." -ForegroundColor DarkYellow
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
 Write-Host ""

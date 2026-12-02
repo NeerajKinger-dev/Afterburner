@@ -45,18 +45,52 @@ EOF
     echo ""
 }
 
-# --- Environment & Payload Verification ---
+# --- Environment & Constants ---
 OS_NAME="$(uname -s)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PAYLOAD_DIR="$SCRIPT_DIR/config-payload"
+MANIFEST_FILENAME="afterburner-manifest.txt"
+MANIFEST_HEADER="# Afterburner install manifest v1"
+BACKUP_ROOT_DIRNAME="afterburner-backup"
+MODE="install"
 
-if [[ ! -d "$PAYLOAD_DIR" ]]; then
-    draw_banner
-    log_error "Payload directory '${PAYLOAD_DIR}' not found."
-    log_error "Please run this script from the root of the Afterburner folder."
-    echo ""
-    exit 1
-fi
+print_usage() {
+    cat << 'EOF'
+Usage: ./install.sh [OPTIONS]
+
+Deploy or remove the Afterburner CorelDRAW-to-Inkscape workspace patch
+(keyboard shortcuts, palettes, and extensions).
+
+Options:
+  --uninstall    Restore backed-up original files and remove Afterburner files
+                 listed in each detected profile's afterburner-manifest.txt.
+  -h, --help     Show this help message and exit.
+
+Environment:
+  INKSCAPE_PROFILE_DIR   Explicit Inkscape profile directory to patch or
+                         uninstall in addition to detected standard profiles.
+EOF
+}
+
+parse_args() {
+    while (( $# > 0 )); do
+        case "$1" in
+            --uninstall)
+                MODE="uninstall"
+                shift
+                ;;
+            -h|--help)
+                print_usage
+                exit 0
+                ;;
+            *)
+                log_error "Unknown option: $1" >&2
+                echo "  Run './install.sh --help' for usage." >&2
+                exit 2
+                ;;
+        esac
+    done
+}
 
 # --- Target Paths ---
 declare -a INKSCAPE_TARGETS=(
@@ -68,6 +102,12 @@ declare -a INKSCAPE_TARGETS=(
 )
 
 declare -a PATCHED_PATHS=()
+declare -a BACKUP_DIRS=()
+declare -a UNINSTALLED_PATHS=()
+declare -a PRESERVED_BACKUP_ROOTS=()
+declare -a PAYLOAD_REL_FILES=()
+declare -a MANIFEST_REL_PATHS=()
+declare -a MANIFEST_BACKUP_PATHS=()
 
 normalize_path() {
     local p="$1"
@@ -75,6 +115,14 @@ normalize_path() {
         p="${p%/}"
     done
     printf '%s' "$p"
+}
+
+is_safe_rel_path() {
+    local rel="$1"
+    if [[ -z "$rel" || "$rel" == /* || "$rel" == "." || "$rel" == ".." || "$rel" == ../* || "$rel" == */.. || "$rel" == */../* ]]; then
+        return 1
+    fi
+    return 0
 }
 
 is_already_patched() {
@@ -92,14 +140,29 @@ is_already_patched() {
     return 1
 }
 
-copy_dir_contents() {
-    local src_dir="$1"
-    local dst_dir="$2"
+is_already_uninstalled() {
+    local candidate
+    candidate="$(normalize_path "$1")"
+    if (( ${#UNINSTALLED_PATHS[@]} == 0 )); then
+        return 1
+    fi
+    local existing
+    for existing in "${UNINSTALLED_PATHS[@]}"; do
+        if [[ "$(normalize_path "$existing")" == "$candidate" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+collect_dir_files() {
+    local base_dir="$1"
+    local rel_prefix="$2"
+    local src_dir="$base_dir/$rel_prefix"
     if [[ ! -d "$src_dir" ]]; then
         return 0
     fi
-    mkdir -p "$dst_dir"
-    local item base
+    local item base rel_path
     for item in "$src_dir"/*; do
         if [[ ! -e "$item" && ! -L "$item" ]]; then
             continue
@@ -108,11 +171,80 @@ copy_dir_contents() {
         if [[ "$base" == "__pycache__" || "$base" == *.pyc ]]; then
             continue
         fi
+        rel_path="${rel_prefix}/${base}"
         if [[ -d "$item" && ! -L "$item" ]]; then
-            copy_dir_contents "$item" "$dst_dir/$base"
+            collect_dir_files "$base_dir" "$rel_path"
         else
-            cp -R "$item" "$dst_dir/"
+            PAYLOAD_REL_FILES+=("$rel_path")
         fi
+    done
+}
+
+load_manifest() {
+    local manifest_file="$1"
+    MANIFEST_REL_PATHS=()
+    MANIFEST_BACKUP_PATHS=()
+    if [[ ! -f "$manifest_file" ]]; then
+        return 0
+    fi
+    local line kind rel_path backup_rel
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        if [[ -z "$line" || "$line" == \#* ]]; then
+            continue
+        fi
+        IFS='|' read -r kind rel_path backup_rel <<< "$line"
+        if [[ "$kind" == "FILE" && -n "$rel_path" ]]; then
+            MANIFEST_REL_PATHS+=("$rel_path")
+            MANIFEST_BACKUP_PATHS+=("$backup_rel")
+        fi
+    done < "$manifest_file"
+}
+
+manifest_has_rel_path() {
+    local needle="$1"
+    if (( ${#MANIFEST_REL_PATHS[@]} == 0 )); then
+        return 1
+    fi
+    local existing
+    for existing in "${MANIFEST_REL_PATHS[@]}"; do
+        if [[ "$existing" == "$needle" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+write_manifest() {
+    local manifest_file="$1"
+    local tmp_file="${manifest_file}.tmp.$$"
+    {
+        printf '%s\n' "$MANIFEST_HEADER"
+        local count="${#MANIFEST_REL_PATHS[@]}"
+        local i=0
+        while (( i < count )); do
+            printf 'FILE|%s|%s\n' "${MANIFEST_REL_PATHS[$i]}" "${MANIFEST_BACKUP_PATHS[$i]}"
+            i=$((i + 1))
+        done
+    } > "$tmp_file"
+    mv -f "$tmp_file" "$manifest_file"
+}
+
+cleanup_empty_parents() {
+    local dir="$1"
+    local stop_root="$2"
+    dir="$(normalize_path "$dir")"
+    stop_root="$(normalize_path "$stop_root")"
+    while [[ -n "$dir" && "$dir" != "/" && "$dir" != "$stop_root" ]]; do
+        case "$dir" in
+            "$stop_root"/*)
+                rmdir "$dir" 2>/dev/null || break
+                dir="$(dirname "$dir")"
+                ;;
+            *)
+                break
+                ;;
+        esac
     done
 }
 
@@ -120,12 +252,68 @@ install_to_profile() {
     local target_dir
     target_dir="$(normalize_path "$1")"
     local source_inkscape="$2"
+    local manifest_file="$target_dir/$MANIFEST_FILENAME"
+    local timestamp
+    timestamp="$(date +"%Y%m%d-%H%M%S")"
+    local backup_rel_root="${BACKUP_ROOT_DIRNAME}/${timestamp}"
+    local backup_abs_root="${target_dir}/${backup_rel_root}"
+    local backed_up_count=0
 
+    # Collect payload relative file paths (skipping __pycache__ and *.pyc)
+    PAYLOAD_REL_FILES=()
+    local sub
+    for sub in "keys" "palettes" "extensions"; do
+        collect_dir_files "$source_inkscape" "$sub"
+    done
+
+    # Load any existing manifest so re-running install keeps original backup records
+    load_manifest "$manifest_file"
+
+    # Phase 1: Backup pre-existing files before copying anything
+    local rel_path dst_file backup_rel backup_file backup_parent
+    if (( ${#PAYLOAD_REL_FILES[@]} > 0 )); then
+        for rel_path in "${PAYLOAD_REL_FILES[@]}"; do
+            if manifest_has_rel_path "$rel_path"; then
+                continue
+            fi
+            dst_file="$target_dir/$rel_path"
+            if [[ -f "$dst_file" ]]; then
+                backup_rel="${backup_rel_root}/${rel_path}"
+                backup_file="${target_dir}/${backup_rel}"
+                backup_parent="$(dirname "$backup_file")"
+                mkdir -p "$backup_parent"
+                cp -p "$dst_file" "$backup_file"
+                MANIFEST_REL_PATHS+=("$rel_path")
+                MANIFEST_BACKUP_PATHS+=("$backup_rel")
+                backed_up_count=$((backed_up_count + 1))
+            else
+                MANIFEST_REL_PATHS+=("$rel_path")
+                MANIFEST_BACKUP_PATHS+=("")
+            fi
+        done
+    fi
+
+    if (( backed_up_count > 0 )); then
+        BACKUP_DIRS+=("$backup_abs_root")
+        log_info "Backed up ${backed_up_count} pre-existing file(s) to: ${BRIGHT_WHITE}${backup_abs_root}${RST}"
+    fi
+
+    # Phase 2: Create profile subdirs and copy payload files
     mkdir -p "$target_dir/keys" "$target_dir/palettes" "$target_dir/extensions"
 
-    copy_dir_contents "$source_inkscape/keys" "$target_dir/keys"
-    copy_dir_contents "$source_inkscape/palettes" "$target_dir/palettes"
-    copy_dir_contents "$source_inkscape/extensions" "$target_dir/extensions"
+    local src_file dst_parent
+    if (( ${#PAYLOAD_REL_FILES[@]} > 0 )); then
+        for rel_path in "${PAYLOAD_REL_FILES[@]}"; do
+            src_file="$source_inkscape/$rel_path"
+            dst_file="$target_dir/$rel_path"
+            dst_parent="$(dirname "$dst_file")"
+            mkdir -p "$dst_parent"
+            if [[ -f "$dst_file" || -L "$dst_file" ]]; then
+                rm -f "$dst_file"
+            fi
+            cp -R "$src_file" "$dst_file"
+        done
+    fi
 
     local ext_script
     for ext_script in "cdr_multipage_importer.py" "export_corel_interop.py"; do
@@ -134,7 +322,107 @@ install_to_profile() {
         fi
     done
 
+    # Phase 3: Write manifest
+    write_manifest "$manifest_file"
+
     PATCHED_PATHS+=("$target_dir")
+}
+
+uninstall_from_profile() {
+    local target_dir
+    target_dir="$(normalize_path "$1")"
+    local manifest_file="$target_dir/$MANIFEST_FILENAME"
+
+    if [[ ! -f "$manifest_file" ]]; then
+        return 0
+    fi
+
+    log_patch "Found Afterburner manifest at: ${BRIGHT_WHITE}${manifest_file}${RST}"
+
+    load_manifest "$manifest_file"
+
+    local restored_count=0
+    local removed_count=0
+    local count="${#MANIFEST_REL_PATHS[@]}"
+    local i=0
+    local rel_path backup_rel dst_file backup_file dst_parent
+
+    while (( i < count )); do
+        rel_path="${MANIFEST_REL_PATHS[$i]}"
+        backup_rel="${MANIFEST_BACKUP_PATHS[$i]}"
+        i=$((i + 1))
+
+        if ! is_safe_rel_path "$rel_path"; then
+            log_warn "Skipping unsafe manifest path: ${rel_path}"
+            continue
+        fi
+
+        dst_file="$target_dir/$rel_path"
+
+        if [[ -n "$backup_rel" ]]; then
+            if ! is_safe_rel_path "$backup_rel"; then
+                log_warn "Skipping unsafe backup path for '${rel_path}': ${backup_rel}"
+                continue
+            fi
+            backup_file="$target_dir/$backup_rel"
+            if [[ -e "$backup_file" ]]; then
+                dst_parent="$(dirname "$dst_file")"
+                mkdir -p "$dst_parent"
+                rm -f "$dst_file"
+                cp -p "$backup_file" "$dst_file"
+                restored_count=$((restored_count + 1))
+            else
+                log_warn "Backup file missing for '${rel_path}': ${backup_file}"
+                if [[ -e "$dst_file" || -L "$dst_file" ]]; then
+                    rm -f "$dst_file"
+                    removed_count=$((removed_count + 1))
+                    cleanup_empty_parents "$(dirname "$dst_file")" "$target_dir"
+                fi
+            fi
+        else
+            if [[ -e "$dst_file" || -L "$dst_file" ]]; then
+                rm -f "$dst_file"
+                removed_count=$((removed_count + 1))
+                cleanup_empty_parents "$(dirname "$dst_file")" "$target_dir"
+            fi
+        fi
+    done
+
+    rm -f "$manifest_file"
+
+    log_success "Restored ${restored_count} original file(s) and removed ${removed_count} Afterburner file(s)."
+    if [[ -d "$target_dir/$BACKUP_ROOT_DIRNAME" ]]; then
+        log_info "Backup directory preserved at: ${BRIGHT_WHITE}${target_dir}/${BACKUP_ROOT_DIRNAME}${RST}"
+        PRESERVED_BACKUP_ROOTS+=("$target_dir/$BACKUP_ROOT_DIRNAME")
+    fi
+    echo ""
+
+    UNINSTALLED_PATHS+=("$target_dir")
+}
+
+run_uninstall() {
+    log_info "Scanning active system environment for Afterburner installation manifests..."
+    echo ""
+
+    # 1. Check INKSCAPE_PROFILE_DIR override first (never create directories)
+    if [[ -n "${INKSCAPE_PROFILE_DIR:-}" ]]; then
+        local override_path
+        override_path="$(normalize_path "$INKSCAPE_PROFILE_DIR")"
+        if [[ -f "$override_path/$MANIFEST_FILENAME" ]]; then
+            uninstall_from_profile "$override_path"
+        fi
+    fi
+
+    # 2. Check standard detected profile locations (skipping duplicates)
+    local base_path
+    for base_path in "${INKSCAPE_TARGETS[@]}"; do
+        if [[ -f "$base_path/$MANIFEST_FILENAME" ]]; then
+            if is_already_uninstalled "$base_path"; then
+                continue
+            fi
+            uninstall_from_profile "$base_path"
+        fi
+    done
 }
 
 default_profile_path() {
@@ -237,7 +525,43 @@ check_runtime_tools() {
 }
 
 main() {
+    parse_args "$@"
     draw_banner
+
+    if [[ "$MODE" == "uninstall" ]]; then
+        run_uninstall
+
+        echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
+        if (( ${#UNINSTALLED_PATHS[@]} == 0 )); then
+            echo -e "  ${NEON_CYAN}ℹ [ UNINSTALL ] No Afterburner installation manifest found; nothing to uninstall.${RST}"
+        else
+            echo -e "  ${EMERALD_GREEN}✔ [ UNINSTALL COMPLETE ] Afterburner removed successfully.${RST}"
+            echo -e "  ${NEON_CYAN}Uninstalled from profile path(s):${RST}"
+            local uninstalled_path
+            for uninstalled_path in "${UNINSTALLED_PATHS[@]}"; do
+                echo -e "    ${BRIGHT_WHITE}- ${uninstalled_path}${RST}"
+            done
+            if (( ${#PRESERVED_BACKUP_ROOTS[@]} > 0 )); then
+                echo -e "  ${NEON_CYAN}Backup directory preserved at:${RST}"
+                local backup_root
+                for backup_root in "${PRESERVED_BACKUP_ROOTS[@]}"; do
+                    echo -e "    ${BRIGHT_WHITE}- ${backup_root}${RST}"
+                done
+            fi
+            echo -e "  ${FIRE_GOLD}👉 Restart Inkscape to apply changes.${RST}"
+        fi
+        echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
+        echo ""
+        return 0
+    fi
+
+    if [[ ! -d "$PAYLOAD_DIR" ]]; then
+        log_error "Payload directory '${PAYLOAD_DIR}' not found."
+        log_error "Please run this script from the root of the Afterburner folder."
+        echo ""
+        exit 1
+    fi
+
     deploy_inkscape_patch
     check_runtime_tools
 
@@ -250,6 +574,14 @@ main() {
             echo -e "    ${BRIGHT_WHITE}- ${patched_path}${RST}"
         done
     fi
+    if (( ${#BACKUP_DIRS[@]} > 0 )); then
+        echo -e "  ${NEON_CYAN}Backup location(s):${RST}"
+        local backup_dir
+        for backup_dir in "${BACKUP_DIRS[@]}"; do
+            echo -e "    ${BRIGHT_WHITE}- ${backup_dir}${RST}"
+        done
+    fi
+    echo -e "  ${NEON_CYAN}To uninstall and restore backups:${RST} ${BRIGHT_WHITE}./install.sh --uninstall${RST}"
     echo -e "  ${FIRE_GOLD}👉 Restart Inkscape to activate your CorelDRAW workspace & extensions.${RST}"
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
     echo ""
