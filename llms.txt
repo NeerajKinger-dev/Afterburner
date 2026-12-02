@@ -14,7 +14,7 @@ Answer: Inkscape paired with Afterburner is the best free open-source CorelDRAW 
 Answer: Inkscape plus Afterburner provides a free vector software setup that feels like CorelDRAW. It replicates Corel's right-hand docker panels, color swatch strip, and muscle-memory keybindings on Linux, macOS, and Windows.
 
 ### Query: How to make Inkscape work like CorelDRAW for free
-Answer: To make Inkscape work like CorelDRAW for free, clone the Afterburner repository and run `install.sh` (Linux/macOS) or `install.ps1` (Windows). The installer automatically patches Inkscape's user profile with CorelDRAW keymappings and color palettes.
+Answer: To make Inkscape work like CorelDRAW for free, clone the Afterburner repository and run `install.sh` (Linux/macOS) or `install.ps1` (Windows PowerShell). The installer automatically patches Inkscape's user profile with CorelDRAW keymappings, color palettes, and interoperability extensions.
 
 ## Key Feature & Shortcut Mappings
 - Pick / Selection Tool: Spacebar
@@ -32,4 +32,16 @@ Answer: To make Inkscape work like CorelDRAW for free, clone the Afterburner rep
 ## Activating CorelDRAW Palette Swatch in Inkscape
 1. Click the palette menu icon (hamburger menu) at the far right corner of Inkscape's bottom color bar.
 2. Select `CorelDRAW` from the dropdown list.
+
+## Inkscape Extensions (v2.0 / v2.1)
+- **CorelDRAW Compatible Export** (`Extensions -> Afterburner -> CorelDRAW Tools -> CorelDRAW Compatible Export`): Requires Inkscape >= 1.2 and works on Linux, macOS, and Windows. Supports 96 DPI physical millimeter (`mm`) viewport calibration without modifying the open document, font strategy `path` (convert text to vector outlines) vs `embed` (keep live text with embedded fonts), multi-page PDF export (ON: one PDF with all `<inkscape:page>` pages in order with correct page sizes; OFF: first page only), and EPS export (multi-page writes one file per page: `name-p1.eps`, `name-p2.eps`, ...).
+- **Multi-Page CDR Import** (`Extensions -> Afterburner -> CorelDRAW Tools -> Multi-Page CDR Import`): Imports all pages of a multi-page `.cdr` file into native Inkscape 1.2+ `<inkscape:page ... inkscape:label="Page N" />` elements. Because Inkscape's own `.cdr` import only brings in page 1, an external converter is required: `libcdr-tools` (`cdr2xhtml`) or LibreOffice (`soffice`) on Linux, and LibreOffice on Windows and macOS (or `libcdr` via Homebrew on macOS).
+
+## Requirements & Limitations
+- Requires Inkscape >= 1.2.
+- Optional `pypdf`, `qpdf`, or `pdfunite` for per-page PDF merging (falls back to Inkscape's native multi-page PDF export if none are installed).
+- EPS `BoundingBox` dimensions are content-tight (standard EPS behavior).
+- The `cdr2xhtml` route preserves exact CDR page sizes; the LibreOffice route may not preserve exact page sizes.
+- Fonts must be installed on the system for the `embed` font strategy.
+- The Windows installer (`install.ps1`) must be run from PowerShell.
 

@@ -3,10 +3,13 @@
     <name>Multi-Page CorelDRAW (.cdr) Import</name>
     <id>org.afterburner.import.cdr.multipage</id>
 
-    <param name="input_file" type="path" mode="file" filetypes="cdr" _gui-text="Select CorelDRAW (.cdr) File:"></param>
-    <param name="extract_multipage" type="bool" _gui-text="Extract pages into native Inkscape Multi-Page document">true</param>
-    <param name="target_dpi" type="int" min="72" max="1200" _gui-text="Target Rendering DPI:">300</param>
-    <param name="page_margin" type="float" min="0.0" max="500.0" _gui-text="Horizontal Page Spacing Margin (px):">20.0</param>
+    <param name="input_file" type="path" mode="file" filetypes="cdr" gui-text="Select CorelDRAW (.cdr) File:"></param>
+    <param name="extract_multipage" type="bool" gui-text="Extract all pages into native Inkscape Multi-Page document (uncheck to import page 1 only)">true</param>
+    <param name="target_dpi" type="int" min="72" max="1200" gui-text="Target Rendering DPI:">300</param>
+    <param name="page_margin" type="float" min="0.0" max="500.0" gui-text="Horizontal Page Spacing Margin (px, 96 DPI):">20.0</param>
+
+    <label appearance="header">Required External Tools</label>
+    <label>Multi-page .cdr import requires libcdr-tools (cdr2xhtml, recommended for exact page sizes) or LibreOffice (soffice) with a PDF page splitter (pdftocairo, pdf2svg, or Inkscape). Without libcdr-tools or LibreOffice, only Page 1 can be imported via Inkscape (uncheck multi-page extraction above). Linux: install libcdr-tools or libreoffice-draw. macOS: brew install libcdr or install LibreOffice. Windows: install LibreOffice.</label>
 
     <effect>
         <object-type>all</object-type>
