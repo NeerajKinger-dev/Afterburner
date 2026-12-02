@@ -1,12 +1,27 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <keys name="Afterburner CorelDRAW Overrides">
+  <!--
+    Afterburner CorelDRAW keyboard shortcut overrides for Inkscape 1.2+.
+    Installed into the user Inkscape profile (keys/default.xml), where bindings
+    are added to Inkscape's built-in defaults and override conflicting keys
+    (such as F2, F3, F5, F6, and F7).
+  -->
+
   <!-- Core Tools -->
-  <bind key="space" action="ToolSelectItem" />  <!-- Spacebar to Pick/Select Tool -->
-  <bind key="F10" action="ToolNodeItem" />       <!-- F10 to Shape/Node Tool -->
-  <bind key="Z" action="ToolZoomItem" />         <!-- Z to Zoom Tool -->
-  
+  <bind gaction="win.tool-switch('Select')"  keys="space" />                        <!-- Spacebar to Pick/Select Tool -->
+  <bind gaction="win.tool-switch('Node')"    keys="F10" />                          <!-- F10 to Shape/Node Tool -->
+  <bind gaction="win.tool-switch('Zoom')"    keys="z, Z" />                         <!-- Z to Zoom Tool -->
+
   <!-- Creation Tools -->
-  <bind key="F5" action="ToolFreehandItem" />    <!-- F5 to Freehand Curve Tool -->
-  <bind key="F6" action="ToolRectItem" />        <!-- F6 to Rectangle creation -->
-  <bind key="F7" action="ToolEllipseItem" />     <!-- F7 to Ellipse creation -->
+  <bind gaction="win.tool-switch('Pencil')"  keys="F5" />                           <!-- F5 to Freehand / Curve (Pencil) Tool -->
+  <bind gaction="win.tool-switch('Rect')"    keys="F6" />                           <!-- F6 to Rectangle Tool -->
+  <bind gaction="win.tool-switch('Arc')"     keys="F7" />                           <!-- F7 to Ellipse / Circle (Arc) Tool -->
+
+  <!-- View / Zoom -->
+  <bind gaction="win.canvas-zoom-in"         keys="F2" />                           <!-- F2 to Zoom In -->
+  <bind gaction="win.canvas-zoom-out"        keys="F3" />                           <!-- F3 to Zoom Out -->
+
+  <!-- Selection / Grouping -->
+  <bind gaction="app.selection-group"        keys="&lt;ctrl&gt;g, &lt;ctrl&gt;G" /> <!-- Ctrl+G to Group Selection -->
+  <bind gaction="app.selection-ungroup"      keys="&lt;ctrl&gt;u, &lt;ctrl&gt;U" /> <!-- Ctrl+U to Ungroup Selection -->
 </keys>
