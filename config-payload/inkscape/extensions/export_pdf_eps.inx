@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
-    <name>CorelDRAW Compatible Export</name>
-    <id>org.afterburner.export.corel.interop</id>
+    <name>PDF/EPS export</name>
+    <id>org.afterburner.export.pdfeps</id>
 
     <param name="output_path" type="path" mode="file_new" filetypes="pdf,eps" gui-text="Export Destination Path:"></param>
 
@@ -13,7 +13,7 @@
     <param name="dpi_normalization" type="bool" gui-text="Normalize Viewport to Physical Millimeters (96 DPI)">true</param>
 
     <param name="export_format" type="optiongroup" appearance="combo" gui-text="Export Format:">
-        <option value="pdf">PDF (Multi-Page Vector Interop - CorelDRAW X3+)</option>
+        <option value="pdf">PDF (multi-page vector)</option>
         <option value="eps">EPS (PostScript - multi-page writes one file per page: name-p1.eps)</option>
     </param>
 
@@ -23,12 +23,12 @@
         <object-type>all</object-type>
         <effects-menu>
             <submenu name="Afterburner">
-                <submenu name="CorelDRAW Tools"/>
+                <submenu name="Import &amp; Export"/>
             </submenu>
         </effects-menu>
     </effect>
 
     <script>
-        <command location="inx" interpreter="python">export_corel_interop.py</command>
+        <command location="inx" interpreter="python">export_pdf_eps.py</command>
     </script>
 </inkscape-extension>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for Afterburner CorelDRAW Inkscape 1.2+ keymap overrides
+Tests for Afterburner Inkscape 1.2+ keymap overrides
 (config-payload/inkscape/keys/default.xml).
 
 Verifies XML structure, absence of obsolete pre-1.2 bind attributes,
@@ -57,7 +57,7 @@ def test_keymap_xml_uses_inkscape_1_2_bind_format():
     root = _parse_keymap()
 
     assert root.tag == "keys"
-    assert root.get("name") == "Afterburner CorelDRAW Overrides"
+    assert root.get("name") == "Afterburner shortcut overrides"
 
     # User-profile default.xml is merged on top of Inkscape's defaults; do not use xi:include.
     for elem in root.iter():

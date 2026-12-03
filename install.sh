@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# Afterburner: Workspace Engine & CorelDRAW Patch Deployer
-# Targets: Inkscape (CorelDRAW Profile) across Linux & macOS
+# Afterburner: Inkscape Workspace Engine & Add-on Deployer
+# Targets: Inkscape across Linux & macOS
 # ==============================================================================
 
 set -euo pipefail
@@ -40,7 +40,7 @@ draw_banner() {
  ╚═╝  ╚═╝╚═╝        ╚═╝   ╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝
 EOF
     echo -e "${RST}"
-    echo -e "  ${FIRE_ORANGE}🔥 CorelDRAW to Inkscape Workspace Engine${RST} ${DIM_GRAY}|${RST} ${NEON_CYAN}v2.2 Release${RST}"
+    echo -e "  ${FIRE_ORANGE}🔥 Inkscape workspace add-on${RST} ${DIM_GRAY}|${RST} ${NEON_CYAN}v2.4${RST}"
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
     echo ""
 }
@@ -58,7 +58,7 @@ print_usage() {
     cat << 'EOF'
 Usage: ./install.sh [OPTIONS]
 
-Deploy or remove the Afterburner CorelDRAW-to-Inkscape workspace patch
+Deploy or remove the Afterburner Inkscape workspace add-on
 (keyboard shortcuts, palettes, and extensions).
 
 Options:
@@ -108,6 +108,23 @@ declare -a PRESERVED_BACKUP_ROOTS=()
 declare -a PAYLOAD_REL_FILES=()
 declare -a MANIFEST_REL_PATHS=()
 declare -a MANIFEST_BACKUP_PATHS=()
+
+# Legacy filenames from earlier Afterburner releases removed on upgrade/uninstall
+declare -a LEGACY_REL_FILES=(
+    "palettes/CorelDRAW.gpl"
+    "extensions/export_corel_interop.py"
+    "extensions/export_corel_interop.inx"
+)
+
+# Current and legacy payload paths checked during uninstall leftover sweep
+declare -a UNINSTALL_SWEEP_FILES=(
+    "palettes/classic-swatches.gpl"
+    "palettes/CorelDRAW.gpl"
+    "extensions/export_pdf_eps.py"
+    "extensions/export_pdf_eps.inx"
+    "extensions/export_corel_interop.py"
+    "extensions/export_corel_interop.inx"
+)
 
 normalize_path() {
     local p="$1"
@@ -316,11 +333,52 @@ install_to_profile() {
     fi
 
     local ext_script
-    for ext_script in "cdr_multipage_importer.py" "export_corel_interop.py"; do
+    for ext_script in "cdr_multipage_importer.py" "export_pdf_eps.py"; do
         if [[ -f "$target_dir/extensions/$ext_script" ]]; then
             chmod +x "$target_dir/extensions/$ext_script"
         fi
     done
+
+    # Phase 2b: Clean up legacy filenames from earlier Afterburner releases
+    local legacy_rel legacy_file
+    local -a new_manifest_rels=()
+    local -a new_manifest_backups=()
+    local m_count="${#MANIFEST_REL_PATHS[@]}"
+    local m_idx=0
+    local m_rel m_bak drop_entry
+
+    for legacy_rel in "${LEGACY_REL_FILES[@]}"; do
+        legacy_file="$target_dir/$legacy_rel"
+        if [[ -e "$legacy_file" || -L "$legacy_file" ]]; then
+            rm -f "$legacy_file"
+        fi
+    done
+
+    while (( m_idx < m_count )); do
+        m_rel="${MANIFEST_REL_PATHS[$m_idx]}"
+        m_bak="${MANIFEST_BACKUP_PATHS[$m_idx]}"
+        m_idx=$((m_idx + 1))
+        drop_entry=0
+        if [[ -z "$m_bak" ]]; then
+            for legacy_rel in "${LEGACY_REL_FILES[@]}"; do
+                if [[ "$m_rel" == "$legacy_rel" ]]; then
+                    drop_entry=1
+                    break
+                fi
+            done
+        fi
+        if (( drop_entry == 0 )); then
+            new_manifest_rels+=("$m_rel")
+            new_manifest_backups+=("$m_bak")
+        fi
+    done
+
+    MANIFEST_REL_PATHS=()
+    MANIFEST_BACKUP_PATHS=()
+    if (( ${#new_manifest_rels[@]} > 0 )); then
+        MANIFEST_REL_PATHS=("${new_manifest_rels[@]}")
+        MANIFEST_BACKUP_PATHS=("${new_manifest_backups[@]}")
+    fi
 
     # Phase 3: Write manifest
     write_manifest "$manifest_file"
@@ -346,6 +404,7 @@ uninstall_from_profile() {
     local count="${#MANIFEST_REL_PATHS[@]}"
     local i=0
     local rel_path backup_rel dst_file backup_file dst_parent
+    local -a restored_rel_paths=()
 
     while (( i < count )); do
         rel_path="${MANIFEST_REL_PATHS[$i]}"
@@ -371,6 +430,7 @@ uninstall_from_profile() {
                 rm -f "$dst_file"
                 cp -p "$backup_file" "$dst_file"
                 restored_count=$((restored_count + 1))
+                restored_rel_paths+=("$rel_path")
             else
                 log_warn "Backup file missing for '${rel_path}': ${backup_file}"
                 if [[ -e "$dst_file" || -L "$dst_file" ]]; then
@@ -385,6 +445,29 @@ uninstall_from_profile() {
                 removed_count=$((removed_count + 1))
                 cleanup_empty_parents "$(dirname "$dst_file")" "$target_dir"
             fi
+        fi
+    done
+
+    # Leftover sweep for current and legacy Afterburner payload files not restored from backup
+    local sweep_rel sweep_file was_restored r_path
+    for sweep_rel in "${UNINSTALL_SWEEP_FILES[@]}"; do
+        was_restored=0
+        if (( ${#restored_rel_paths[@]} > 0 )); then
+            for r_path in "${restored_rel_paths[@]}"; do
+                if [[ "$r_path" == "$sweep_rel" ]]; then
+                    was_restored=1
+                    break
+                fi
+            done
+        fi
+        if (( was_restored == 1 )); then
+            continue
+        fi
+        sweep_file="$target_dir/$sweep_rel"
+        if [[ -e "$sweep_file" || -L "$sweep_file" ]]; then
+            rm -f "$sweep_file"
+            removed_count=$((removed_count + 1))
+            cleanup_empty_parents "$(dirname "$sweep_file")" "$target_dir"
         fi
     done
 
@@ -453,7 +536,7 @@ deploy_inkscape_patch() {
             log_info "INKSCAPE_PROFILE_DIR is set; initializing profile at: ${BRIGHT_WHITE}${override_path}${RST}"
         fi
         install_to_profile "$override_path" "$source_inkscape"
-        log_success "Injected CorelDRAW shortcuts, palettes & extensions."
+        log_success "Injected shortcuts, palettes & extensions."
         echo ""
     fi
 
@@ -466,7 +549,7 @@ deploy_inkscape_patch() {
             fi
             log_patch "Found target Inkscape profile at: ${BRIGHT_WHITE}${base_path}${RST}"
             install_to_profile "$base_path" "$source_inkscape"
-            log_success "Injected CorelDRAW shortcuts, palettes & extensions."
+            log_success "Injected shortcuts, palettes & extensions."
             echo ""
         fi
     done
@@ -478,7 +561,7 @@ deploy_inkscape_patch() {
         log_warn "No active Inkscape installation paths found."
         log_info "Initializing default Inkscape profile path: ${BRIGHT_WHITE}${default_path}${RST}"
         install_to_profile "$default_path" "$source_inkscape"
-        log_success "Created profile & injected Afterburner v2.2 payload."
+        log_success "Created profile & injected Afterburner v2.4 payload."
         echo ""
     fi
 }
@@ -566,7 +649,7 @@ main() {
     check_runtime_tools
 
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
-    echo -e "  ${EMERALD_GREEN}🚀 [ COMPLETE ] Afterburner v2.2 injected successfully!${RST}"
+    echo -e "  ${EMERALD_GREEN}🚀 [ COMPLETE ] Afterburner v2.4 injected successfully!${RST}"
     if (( ${#PATCHED_PATHS[@]} > 0 )); then
         echo -e "  ${NEON_CYAN}Patched profile path(s):${RST}"
         local patched_path
@@ -582,7 +665,7 @@ main() {
         done
     fi
     echo -e "  ${NEON_CYAN}To uninstall and restore backups:${RST} ${BRIGHT_WHITE}./install.sh --uninstall${RST}"
-    echo -e "  ${FIRE_GOLD}👉 Restart Inkscape to activate your CorelDRAW workspace & extensions.${RST}"
+    echo -e "  ${FIRE_GOLD}👉 Restart Inkscape to activate your Afterburner shortcuts and extensions.${RST}"
     echo -e "  ${DIM_GRAY}─────────────────────────────────────────────────────────────────────────────────────────────${RST}"
     echo ""
 }

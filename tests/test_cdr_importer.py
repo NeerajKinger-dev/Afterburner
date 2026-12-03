@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unit and end-to-end tests for Afterburner v2.1 Multi-Page CorelDRAW (.cdr) Importer extension.
+Unit and end-to-end tests for Afterburner v2.4 multi-page .cdr importer extension.
 Verifies SVG DOM manipulation, <inkscape:page> creation, unit scaling, <defs>/ID namespacing,
 cdr2xhtml & LibreOffice conversion routes, PDF page splitters, and import->export round-trip.
 """
@@ -34,7 +34,7 @@ from cdr_multipage_importer import (
     find_inkscape,
     find_soffice,
 )
-from export_corel_interop import CorelInteropExporter
+from export_pdf_eps import PdfEpsExporter
 
 FIXTURE_CDR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), 'fixtures', 'multipage-3.cdr')
@@ -411,10 +411,19 @@ def test_extension_effect_uses_abort_and_reports_route(monkeypatch):
 
 
 def test_importer_inx_valid_and_accurate():
-    """cdr_multipage_importer.inx is valid XML documenting px spacing and tool requirements."""
+    """cdr_multipage_importer.inx is valid XML documenting px spacing, metadata, and tool requirements."""
     inx_path = os.path.join(EXTENSIONS_DIR, "cdr_multipage_importer.inx")
     root = ET.parse(inx_path).getroot()
     text_dump = ET.tostring(root, encoding="unicode")
+    ns = "{http://www.inkscape.org/namespace/inkscape/extension}"
+
+    assert root.findtext(f"{ns}name") == "Multi-page .cdr import"
+    assert root.findtext(f"{ns}id") == "org.afterburner.import.cdr.multipage"
+    submenus = [el.get("name") for el in root.findall(f".//{ns}submenu")]
+    assert "Afterburner" in submenus
+    assert "Import & Export" in submenus
+    assert "Select .cdr file:" in text_dump
+    assert "corel" not in text_dump.lower()
     assert "px" in text_dump
     assert "libcdr-tools" in text_dump
     assert "LibreOffice" in text_dump
@@ -519,7 +528,7 @@ def test_e2e_full_importer_on_blank_svg_and_standalone_cli(tmp_path):
     reason="cdr2xhtml and Inkscape CLI required for exact import->export round-trip",
 )
 def test_e2e_import_to_export_roundtrip_preserves_page_sizes(tmp_path):
-    """(d) Import multipage-3.cdr -> CorelInteropExporter (multipage PDF) -> 3-page PDF matching A4 portrait, 100mm square, A4 landscape."""
+    """(d) Import multipage-3.cdr -> PdfEpsExporter (multipage PDF) -> 3-page PDF matching A4 portrait, 100mm square, A4 landscape."""
     import pypdf
 
     blank_root = _make_blank_svg_root()
@@ -528,7 +537,7 @@ def test_e2e_import_to_export_roundtrip_preserves_page_sizes(tmp_path):
     assert page_count == 3
 
     out_pdf = tmp_path / "roundtrip.pdf"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -575,7 +584,7 @@ def test_e2e_pdf_page_splitters_individually(tmp_path, splitter_name):
     if splitter_name == "inkscape" and not HAS_INKSCAPE:
         pytest.skip("inkscape not installed")
 
-    # Build a real 3-page PDF using CorelInteropExporter
+    # Build a real 3-page PDF using PdfEpsExporter
     src_svg = ET.fromstring(
         '<svg xmlns="http://www.w3.org/2000/svg" '
         'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
@@ -592,7 +601,7 @@ def test_e2e_pdf_page_splitters_individually(tmp_path, splitter_name):
         '</svg>'
     )
     pdf_path = tmp_path / "three_pages.pdf"
-    CorelInteropExporter(export_format="pdf", export_multipage=True).perform_export(
+    PdfEpsExporter(export_format="pdf", export_multipage=True).perform_export(
         ET.ElementTree(src_svg), str(pdf_path)
     )
 

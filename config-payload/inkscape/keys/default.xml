@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<keys name="Afterburner CorelDRAW Overrides">
+<keys name="Afterburner shortcut overrides">
   <!--
-    Afterburner CorelDRAW keyboard shortcut overrides for Inkscape 1.2+.
+    Afterburner keyboard shortcut overrides for Inkscape 1.2+.
     Installed into the user Inkscape profile (keys/default.xml), where bindings
     are added to Inkscape's built-in defaults and override conflicting keys
     (such as F2, F3, F5, F6, and F7).

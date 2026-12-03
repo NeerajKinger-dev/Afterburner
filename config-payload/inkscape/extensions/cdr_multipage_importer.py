@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Afterburner v2.2: Multi-Page CorelDRAW (.cdr) Importer for Inkscape
-------------------------------------------------------------------
-Extracts multi-page CorelDRAW (.cdr) documents using libcdr-tools (cdr2xhtml)
+Afterburner v2.4: Multi-page .cdr importer for Inkscape
+-------------------------------------------------------
+Extracts multi-page .cdr documents using libcdr-tools (cdr2xhtml)
 or LibreOffice + per-page PDF-to-SVG splitting (pdftocairo / pdf2svg / Inkscape),
 preserves <defs> and referenced resources with per-page ID namespacing, and
 constructs native Inkscape 1.2+ multi-page SVG DOM nodes
@@ -350,7 +350,7 @@ class CdrMultiPageImporter:
         details = "\n".join(f"- {item}" for item in missing) if missing else "- No capable CDR converter found"
         if extract_multipage:
             return (
-                "No multi-page CorelDRAW (.cdr) converter is available.\n"
+                "No multi-page .cdr converter is available.\n"
                 "Inkscape's built-in .cdr import only reads page 1, so multi-page import requires "
                 "libcdr-tools (cdr2xhtml) or LibreOffice + a PDF page splitter.\n"
                 f"Missing:\n{details}\n\n"
@@ -362,7 +362,7 @@ class CdrMultiPageImporter:
                 "only page 1 via Inkscape."
             )
         return (
-            "No CorelDRAW (.cdr) converter is available.\n"
+            "No .cdr converter is available.\n"
             f"Missing:\n{details}\n\n"
             "Install one of:\n"
             "  - Linux:   libcdr-tools, libreoffice-draw, or inkscape\n"
@@ -529,7 +529,7 @@ class CdrMultiPageImporter:
         """
         Convert a .cdr file directly to per-page SVGs using libcdr-tools (cdr2xhtml).
         cdr2xhtml writes a single XHTML document containing one <svg:svg> per page to stdout,
-        preserving exact individual CorelDRAW page dimensions.
+        preserving exact individual .cdr page dimensions.
         """
         cdr2xhtml_bin = find_cdr2xhtml()
         if not cdr2xhtml_bin:
@@ -739,7 +739,7 @@ class CdrMultiPageImporter:
         Returns (svg_files, route_description). Raises RuntimeError with all diagnostics on failure.
         """
         if not cdr_path or not os.path.isfile(cdr_path):
-            raise FileNotFoundError(f"CorelDRAW input file does not exist: '{cdr_path}'")
+            raise FileNotFoundError(f"Input .cdr file does not exist: '{cdr_path}'")
 
         missing = self.check_system_dependencies(extract_multipage=self.extract_multipage)
         if missing:
@@ -804,7 +804,7 @@ class CdrMultiPageImporter:
                 self.format_missing_dependencies_error(extract_multipage=self.extract_multipage)
             )
         raise RuntimeError(
-            "All available CorelDRAW conversion routes failed. Diagnostics:\n"
+            "All available .cdr conversion routes failed. Diagnostics:\n"
             + "\n".join(diagnostics)
         )
 
@@ -1181,7 +1181,7 @@ if inkex is not None:
             input_path = (self.options.input_file or "").strip()
             if not input_path or not os.path.isfile(input_path):
                 raise inkex.AbortExtension(
-                    f"Selected CorelDRAW (.cdr) input file '{input_path}' does not exist."
+                    f"Selected .cdr input file '{input_path}' does not exist."
                 )
 
             extract_mp = bool(self.options.extract_multipage)
@@ -1224,8 +1224,8 @@ def _parse_bool_arg(value):
 
 
 def _run_standalone_cli(argv):
-    parser = argparse.ArgumentParser(description="Afterburner Multi-Page CorelDRAW (.cdr) Importer")
-    parser.add_argument("--input_file", type=str, required=True, help="Input CorelDRAW (.cdr) file")
+    parser = argparse.ArgumentParser(description="Afterburner multi-page .cdr importer")
+    parser.add_argument("--input_file", type=str, required=True, help="Input .cdr file")
     parser.add_argument("--extract_multipage", type=_parse_bool_arg, default=True)
     parser.add_argument("--target_dpi", type=int, default=300)
     parser.add_argument("--page_margin", type=float, default=20.0)
