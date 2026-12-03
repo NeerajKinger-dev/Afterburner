@@ -2,7 +2,7 @@
 
 ## `multipage-3.cdr`
 
-A 3-page CorelDRAW (`.cdr`) test fixture created with the open-source TraceDraw writer.
+A 3-page `.cdr` test fixture created with the open-source TraceDraw writer.
 
 Pages:
 1. **Page 1:** A4 portrait (`210 x 297 mm` / `595.28 x 841.89 pt`)

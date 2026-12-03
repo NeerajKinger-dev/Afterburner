@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
-    <name>Multi-Page CorelDRAW (.cdr) Import</name>
+    <name>Multi-page .cdr import</name>
     <id>org.afterburner.import.cdr.multipage</id>
 
-    <param name="input_file" type="path" mode="file" filetypes="cdr" gui-text="Select CorelDRAW (.cdr) File:"></param>
+    <param name="input_file" type="path" mode="file" filetypes="cdr" gui-text="Select .cdr file:"></param>
     <param name="extract_multipage" type="bool" gui-text="Extract all pages into native Inkscape Multi-Page document (uncheck to import page 1 only)">true</param>
     <param name="target_dpi" type="int" min="72" max="1200" gui-text="Target Rendering DPI:">300</param>
     <param name="page_margin" type="float" min="0.0" max="500.0" gui-text="Horizontal Page Spacing Margin (px, 96 DPI):">20.0</param>
@@ -15,7 +15,7 @@
         <object-type>all</object-type>
         <effects-menu>
             <submenu name="Afterburner">
-                <submenu name="CorelDRAW Tools"/>
+                <submenu name="Import &amp; Export"/>
             </submenu>
         </effects-menu>
     </effect>

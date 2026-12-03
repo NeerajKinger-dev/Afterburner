@@ -1,6 +1,6 @@
 ﻿# ==============================================================================
-# Afterburner: Windows Workspace Engine & CorelDRAW Patch Deployer
-# Targets: Inkscape (CorelDRAW Profile) across Windows profile locations
+# Afterburner: Windows Inkscape Workspace Engine & Add-on Deployer
+# Targets: Inkscape across Windows profile locations
 # ==============================================================================
 
 param(
@@ -28,7 +28,7 @@ Write-Host " ██╔══██║██╔══╝     ██║   ██�
 Write-Host " ██║  ██║██║        ██║   ███████╗██║  ██║██████╔╝╚██████╔╝██║  ██║██║ ╚████║███████╗██║  ██║" -ForegroundColor Red
 Write-Host " ╚═╝  ╚═╝╚═╝        ╚═╝   ╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝" -ForegroundColor Red
 Write-Host ""
-Write-Host "  🔥 CorelDRAW to Inkscape Workspace Engine | v2.2 Release" -ForegroundColor DarkYellow
+Write-Host "  🔥 Inkscape workspace add-on | v2.4" -ForegroundColor DarkYellow
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
 Write-Host ""
 
@@ -36,6 +36,23 @@ $PayloadDir = Join-Path -Path $PSScriptRoot -ChildPath "config-payload\inkscape"
 $ManifestFileName = "afterburner-manifest.txt"
 $ManifestHeader = "# Afterburner install manifest v1"
 $BackupRootDirName = "afterburner-backup"
+
+# Legacy filenames from earlier Afterburner releases removed on upgrade/uninstall
+$LegacyRelFiles = @(
+    "palettes/CorelDRAW.gpl",
+    "extensions/export_corel_interop.py",
+    "extensions/export_corel_interop.inx"
+)
+
+# Current and legacy payload paths checked during uninstall leftover sweep
+$UninstallSweepFiles = @(
+    "palettes/classic-swatches.gpl",
+    "palettes/CorelDRAW.gpl",
+    "extensions/export_pdf_eps.py",
+    "extensions/export_pdf_eps.inx",
+    "extensions/export_corel_interop.py",
+    "extensions/export_corel_interop.inx"
+)
 
 function Get-NormalizedProfilePath {
     param(
@@ -300,8 +317,31 @@ function Install-InkscapeProfile {
         Copy-Item -LiteralPath $srcFile -Destination $dstFile -Force
     }
 
+    # Phase 2b: Clean up legacy filenames from earlier Afterburner releases
+    foreach ($legacyRel in $LegacyRelFiles) {
+        $legacyFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $legacyRel
+        if (Test-Path -LiteralPath $legacyFile -PathType Leaf) {
+            Remove-Item -LiteralPath $legacyFile -Force
+        }
+    }
+
+    $filteredEntries = New-Object System.Collections.Generic.List[PSCustomObject]
+    foreach ($entry in $manifestEntries) {
+        $isLegacy = $false
+        foreach ($legacyRel in $LegacyRelFiles) {
+            if ($entry.RelPath -ieq $legacyRel) {
+                $isLegacy = $true
+                break
+            }
+        }
+        if ($isLegacy -and [string]::IsNullOrEmpty($entry.BackupRelPath)) {
+            continue
+        }
+        $filteredEntries.Add($entry)
+    }
+
     # Phase 3: Write manifest
-    Write-AfterburnerManifest -ManifestPath $manifestPath -Entries $manifestEntries
+    Write-AfterburnerManifest -ManifestPath $manifestPath -Entries $filteredEntries
 }
 
 function Uninstall-InkscapeProfile {
@@ -324,6 +364,7 @@ function Uninstall-InkscapeProfile {
     $entries = Read-AfterburnerManifest -ManifestPath $manifestPath
     $restoredCount = 0
     $removedCount = 0
+    $restoredRelPaths = New-Object System.Collections.Generic.List[string]
 
     foreach ($entry in $entries) {
         $relPath = $entry.RelPath
@@ -349,6 +390,7 @@ function Uninstall-InkscapeProfile {
                 }
                 Copy-Item -LiteralPath $backupFile -Destination $dstFile -Force
                 $restoredCount++
+                $restoredRelPaths.Add($relPath)
             } else {
                 Write-Host "  ⚠ [ WARN ]  Backup file missing for '$relPath': $backupFile" -ForegroundColor Yellow
                 if (Test-Path -LiteralPath $dstFile -PathType Leaf) {
@@ -363,6 +405,26 @@ function Uninstall-InkscapeProfile {
                 $removedCount++
                 Remove-EmptyParentDirectories -DirectoryPath (Split-Path -Path $dstFile -Parent) -StopRoot $normTarget
             }
+        }
+    }
+
+    # Leftover sweep for current and legacy Afterburner payload files not restored from backup
+    foreach ($sweepRel in $UninstallSweepFiles) {
+        $wasRestored = $false
+        foreach ($rPath in $restoredRelPaths) {
+            if ($rPath -ieq $sweepRel) {
+                $wasRestored = $true
+                break
+            }
+        }
+        if ($wasRestored) {
+            continue
+        }
+        $sweepFile = Convert-RelPathToLocal -BaseDir $normTarget -RelativePath $sweepRel
+        if (Test-Path -LiteralPath $sweepFile -PathType Leaf) {
+            Remove-Item -LiteralPath $sweepFile -Force
+            $removedCount++
+            Remove-EmptyParentDirectories -DirectoryPath (Split-Path -Path $sweepFile -Parent) -StopRoot $normTarget
         }
     }
 
@@ -513,7 +575,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:INKSCAPE_PROFILE_DIR)) {
     }
     Install-InkscapeProfile -TargetProfileDir $overrideProfile -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($overrideProfile)
-    Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
+    Write-Host "  ✔ [ SUCCESS ] Injected shortcuts, palettes & extensions." -ForegroundColor Green
     Write-Host ""
 }
 
@@ -523,7 +585,7 @@ if ((-not [string]::IsNullOrWhiteSpace($DefaultProfile)) -and (Test-Path -Litera
     Write-Host "  🔥 [ PATCH ] Found target Inkscape profile: $normDefault" -ForegroundColor DarkYellow
     Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($normDefault)
-    Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
+    Write-Host "  ✔ [ SUCCESS ] Injected shortcuts, palettes & extensions." -ForegroundColor Green
     Write-Host ""
 }
 
@@ -539,7 +601,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
                     Write-Host "  🔥 [ PATCH ] Found Microsoft Store Inkscape profile: $storeProfile" -ForegroundColor DarkYellow
                     Install-InkscapeProfile -TargetProfileDir $storeProfile -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
                     $PatchedPaths.Add($storeProfile)
-                    Write-Host "  ✔ [ SUCCESS ] Injected CorelDRAW shortcuts, palettes & extensions." -ForegroundColor Green
+                    Write-Host "  ✔ [ SUCCESS ] Injected shortcuts, palettes & extensions." -ForegroundColor Green
                     Write-Host ""
                 }
             }
@@ -553,14 +615,14 @@ if ($PatchedPaths.Count -eq 0 -and (-not [string]::IsNullOrWhiteSpace($DefaultPr
     Write-Host "  ⚠ [ WARN ]  No existing Inkscape profile found. Initializing default: $normDefault" -ForegroundColor Yellow
     Install-InkscapeProfile -TargetProfileDir $normDefault -SourcePayloadDir $PayloadDir -BackupDirs $BackupDirs
     $PatchedPaths.Add($normDefault)
-    Write-Host "  ✔ [ SUCCESS ] Created profile & injected Afterburner v2.2 payload." -ForegroundColor Green
+    Write-Host "  ✔ [ SUCCESS ] Created profile & injected Afterburner v2.4 payload." -ForegroundColor Green
     Write-Host ""
 }
 
 Show-RuntimeToolWarnings
 
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
-Write-Host "  🚀 [ COMPLETE ] Afterburner v2.2 injected successfully!" -ForegroundColor Green
+Write-Host "  🚀 [ COMPLETE ] Afterburner v2.4 injected successfully!" -ForegroundColor Green
 if ($PatchedPaths.Count -gt 0) {
     Write-Host "  Patched profile path(s):" -ForegroundColor Cyan
     foreach ($p in $PatchedPaths) {
@@ -574,6 +636,6 @@ if ($BackupDirs.Count -gt 0) {
     }
 }
 Write-Host "  To uninstall and restore backups: .\install.ps1 -Uninstall" -ForegroundColor Cyan
-Write-Host "  👉 Restart Inkscape to activate your CorelDRAW workspace & extensions." -ForegroundColor DarkYellow
+Write-Host "  👉 Restart Inkscape to activate your Afterburner shortcuts and extensions." -ForegroundColor DarkYellow
 Write-Host "  ─────────────────────────────────────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
 Write-Host ""

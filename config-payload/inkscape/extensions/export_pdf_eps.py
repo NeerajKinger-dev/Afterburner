@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Afterburner v2.2: CorelDRAW Interoperable Export Extension for Inkscape
-----------------------------------------------------------------------
+Afterburner v2.4: PDF/EPS export extension for Inkscape
+-------------------------------------------------------
 Normalizes Inkscape SVG document viewports to physical millimeters (96 DPI),
 handles text-to-path vs. font embedding via Inkscape CLI, and exports
-single- or multi-page PDF/EPS files compatible with CorelDRAW.
+single- or multi-page PDF/EPS files.
 """
 
 import argparse
@@ -121,8 +121,8 @@ class _NoPdfMergeToolError(RuntimeError):
     """Raised by _merge_pdfs when no external PDF merge tool is available."""
 
 
-class CorelInteropExporter:
-    """Core normalization and export engine for CorelDRAW interop."""
+class PdfEpsExporter:
+    """Core normalization and export engine for Afterburner PDF/EPS export."""
 
     def __init__(self, font_strategy="path", dpi_normalization=True, export_format="pdf", export_multipage=True):
         strategy = (font_strategy or "").strip().lower()
@@ -721,7 +721,7 @@ class CorelInteropExporter:
 
 
 if inkex is not None:
-    class CorelInteropExporterExtension(inkex.EffectExtension):
+    class PdfEpsExporterExtension(inkex.EffectExtension):
         def add_arguments(self, pars):
             pars.add_argument("--output_path", type=str, default="", help="Export Destination Path")
             pars.add_argument("--font_strategy", type=str, default="path", help="Font Strategy (path/embed)")
@@ -736,7 +736,7 @@ if inkex is not None:
 
             try:
                 doc_copy = copy.deepcopy(self.document)
-                exporter = CorelInteropExporter(
+                exporter = PdfEpsExporter(
                     font_strategy=self.options.font_strategy,
                     dpi_normalization=self.options.dpi_normalization,
                     export_format=self.options.export_format,
@@ -746,10 +746,10 @@ if inkex is not None:
             except inkex.AbortExtension:
                 raise
             except Exception as err:
-                raise inkex.AbortExtension(f"CorelDRAW Interop Export Failed:\n{err}") from err
+                raise inkex.AbortExtension(f"PDF/EPS export failed:\n{err}") from err
 
             files_list = "\n".join(written_files)
-            inkex.errormsg(f"Success: Exported CorelDRAW compatible file(s):\n{files_list}")
+            inkex.errormsg(f"Success: Exported file(s):\n{files_list}")
 
 
 def _parse_bool_arg(value):
@@ -762,7 +762,7 @@ def _parse_bool_arg(value):
 
 
 def _run_standalone_cli(argv):
-    parser = argparse.ArgumentParser(description="Afterburner CorelDRAW Interop Exporter")
+    parser = argparse.ArgumentParser(description="Afterburner PDF/EPS exporter")
     parser.add_argument("--output_path", type=str, required=True, help="Export Destination Path")
     parser.add_argument("--font_strategy", type=str, default="path", choices=("path", "embed"))
     parser.add_argument("--dpi_normalization", type=_parse_bool_arg, default=True)
@@ -772,22 +772,22 @@ def _run_standalone_cli(argv):
     args = parser.parse_args(argv)
 
     tree = ET.parse(args.input_file)
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy=args.font_strategy,
         dpi_normalization=args.dpi_normalization,
         export_format=args.export_format,
         export_multipage=args.export_multipage,
     )
     written_files = exporter.perform_export(tree, args.output_path)
-    sys.stderr.write("Success: Exported CorelDRAW compatible file(s):\n" + "\n".join(written_files) + "\n")
+    sys.stderr.write("Success: Exported file(s):\n" + "\n".join(written_files) + "\n")
 
 
 if __name__ == "__main__":
     if inkex is not None and len(sys.argv) > 1:
-        CorelInteropExporterExtension().run()
+        PdfEpsExporterExtension().run()
     elif len(sys.argv) > 1:
         try:
             _run_standalone_cli(sys.argv[1:])
         except Exception as exc:
-            sys.stderr.write(f"CorelDRAW Interop Export Failed:\n{exc}\n")
+            sys.stderr.write(f"PDF/EPS export failed:\n{exc}\n")
             sys.exit(1)

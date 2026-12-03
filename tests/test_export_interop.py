@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unit and end-to-end tests for Afterburner v2.1 CorelDRAW Interoperable Export extension.
+Unit and end-to-end tests for Afterburner v2.4 PDF/EPS export extension.
 Verifies SVG document normalization, physical unit scaling, text node handling,
 multi-page extraction, and real Inkscape CLI PDF/EPS exports.
 """
@@ -24,8 +24,8 @@ EXTENSIONS_DIR = os.path.abspath(
 if EXTENSIONS_DIR not in sys.path:
     sys.path.insert(0, EXTENSIONS_DIR)
 
-import export_corel_interop
-from export_corel_interop import CorelInteropExporter, NAMESPACES, find_inkscape
+import export_pdf_eps
+from export_pdf_eps import PdfEpsExporter, NAMESPACES, find_inkscape
 
 
 MM_TO_PT = 72.0 / 25.4
@@ -71,10 +71,10 @@ def _make_multipage_svg_tree(
     return ET.ElementTree(root)
 
 
-class TestCorelInteropExporter(unittest.TestCase):
+class TestPdfEpsExporter(unittest.TestCase):
 
     def setUp(self):
-        self.exporter = CorelInteropExporter(
+        self.exporter = PdfEpsExporter(
             font_strategy="path",
             dpi_normalization=True,
             export_format="pdf",
@@ -103,7 +103,7 @@ class TestCorelInteropExporter(unittest.TestCase):
         if with_text:
             svg_xml += """
     <text x="50" y="50" font-family="Arial" font-size="24">
-      <tspan x="50" y="50">CorelDRAW Export Test</tspan>
+      <tspan x="50" y="50">PDF/EPS export test</tspan>
     </text>
 """
         svg_xml += """
@@ -114,7 +114,7 @@ class TestCorelInteropExporter(unittest.TestCase):
 
     def test_unit_conversions(self):
         """Test pixel to mm conversions."""
-        mm = CorelInteropExporter.px_to_mm(377.9527559055118)
+        mm = PdfEpsExporter.px_to_mm(377.9527559055118)
         self.assertAlmostEqual(mm, 100.0, places=2)
 
     def test_viewport_normalization(self):
@@ -157,7 +157,7 @@ def test_normalization_preserves_mm_and_viewbox():
     """(h) A 210mm x 297mm viewBox='0 0 210 297' doc stays at 210x297mm with viewBox intact."""
     tree = _make_multipage_svg_tree(width="210mm", height="297mm", viewbox="0 0 210 297")
     root = tree.getroot()
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
     w_mm, h_mm = exporter.normalize_viewport_units(root)
 
     assert w_mm == pytest.approx(210.0, abs=1e-4)
@@ -180,7 +180,7 @@ def test_normalization_units_without_viewbox(width, height, expected_w_mm, expec
     """(h) Physical and px/unitless dimensions without a viewBox normalize to mm and add viewBox in px."""
     tree = _make_multipage_svg_tree(width=width, height=height, viewbox=None)
     root = tree.getroot()
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
     w_mm, h_mm = exporter.normalize_viewport_units(root)
 
     assert w_mm == pytest.approx(expected_w_mm, abs=1e-3)
@@ -192,7 +192,7 @@ def test_normalization_units_without_viewbox(width, height, expected_w_mm, expec
 
 def test_normalization_percent_and_missing_with_viewbox():
     """Percent or missing width/height with a viewBox derive physical size from viewBox as px."""
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
 
     root_pct = ET.fromstring(
         '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="50%" viewBox="0 0 400 200"/>'
@@ -217,7 +217,7 @@ def test_normalization_percent_and_missing_with_viewbox():
 
 def test_extract_inkscape_pages_rejects_missing_or_invalid_attrs():
     """extract_inkscape_pages must raise ValueError instead of inventing 800x600 defaults."""
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
 
     missing_w = ET.fromstring(
         '<svg xmlns="http://www.w3.org/2000/svg" '
@@ -252,7 +252,7 @@ def test_extract_inkscape_pages_rejects_missing_or_invalid_attrs():
 
 def test_extract_inkscape_pages_implicit_single_page():
     """A document without <inkscape:page> yields a single implicit page in viewBox user units."""
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
     tree = _make_multipage_svg_tree(width="420mm", height="594mm", viewbox="0 0 210 297", pages=None)
     pages = exporter.extract_inkscape_pages(tree.getroot())
 
@@ -276,7 +276,7 @@ def test_find_inkscape_honors_env_var(tmp_path, monkeypatch):
 
 def test_inkscape_version_below_1_2_raises(tmp_path, monkeypatch):
     """Inkscape < 1.2 must fail with a clear error and create no output files."""
-    monkeypatch.setattr(CorelInteropExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
+    monkeypatch.setattr(PdfEpsExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
 
     def fake_run(cmd, **kwargs):
         return subprocess.CompletedProcess(cmd, 0, stdout="Inkscape 1.1.2 (0a00cf5339, 2022-02-04)\n", stderr="")
@@ -285,7 +285,7 @@ def test_inkscape_version_below_1_2_raises(tmp_path, monkeypatch):
 
     tree = _make_multipage_svg_tree()
     dest = tmp_path / "out.pdf"
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
 
     with pytest.raises(RuntimeError, match="1.2"):
         exporter.perform_export(tree, str(dest))
@@ -295,7 +295,7 @@ def test_inkscape_version_below_1_2_raises(tmp_path, monkeypatch):
 
 def test_cli_failure_includes_filtered_stderr_and_no_partial_file(tmp_path, monkeypatch):
     """Failed Inkscape CLI raises stderr without dbind/AT-SPI noise and leaves no output file."""
-    monkeypatch.setattr(CorelInteropExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
+    monkeypatch.setattr(PdfEpsExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
 
     def fake_run(cmd, **kwargs):
         if "--version" in cmd:
@@ -310,7 +310,7 @@ def test_cli_failure_includes_filtered_stderr_and_no_partial_file(tmp_path, monk
 
     tree = _make_multipage_svg_tree()
     dest = tmp_path / "out.pdf"
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
 
     with pytest.raises(RuntimeError) as exc_info:
         exporter.perform_export(tree, str(dest))
@@ -324,8 +324,8 @@ def test_cli_failure_includes_filtered_stderr_and_no_partial_file(tmp_path, monk
 
 def test_merge_pdfs_without_any_tool_names_all_tools(tmp_path, monkeypatch):
     """When pypdf, qpdf, and pdfunite are all unavailable, error names all three tools."""
-    exporter = CorelInteropExporter()
-    monkeypatch.setattr(CorelInteropExporter, "_import_pypdf", staticmethod(lambda: None))
+    exporter = PdfEpsExporter()
+    monkeypatch.setattr(PdfEpsExporter, "_import_pypdf", staticmethod(lambda: None))
     monkeypatch.setattr(shutil, "which", lambda name: None)
 
     with pytest.raises(RuntimeError) as exc_info:
@@ -339,8 +339,8 @@ def test_merge_pdfs_without_any_tool_names_all_tools(tmp_path, monkeypatch):
 
 def test_output_suffix_normalization():
     """Output filename suffix always matches the chosen export format."""
-    pdf_exp = CorelInteropExporter(export_format="pdf")
-    eps_exp = CorelInteropExporter(export_format="eps")
+    pdf_exp = PdfEpsExporter(export_format="pdf")
+    eps_exp = PdfEpsExporter(export_format="eps")
 
     assert pdf_exp._normalize_output_path("/tmp/doc.pdf") == "/tmp/doc.pdf"
     assert pdf_exp._normalize_output_path("/tmp/doc.eps") == "/tmp/doc.pdf"
@@ -351,7 +351,7 @@ def test_output_suffix_normalization():
 
 
 def test_extension_effect_abort_and_success_and_immutability(tmp_path, monkeypatch):
-    """CorelInteropExporterExtension.effect() uses AbortExtension on error, lists files on success, and never mutates self.document."""
+    """PdfEpsExporterExtension.effect() uses AbortExtension on error, lists files on success, and never mutates self.document."""
 
     class FakeAbortExtension(Exception):
         pass
@@ -371,13 +371,13 @@ def test_extension_effect_abort_and_success_and_immutability(tmp_path, monkeypat
 
     monkeypatch.setitem(sys.modules, "inkex", fake_inkex)
     spec = importlib.util.spec_from_file_location(
-        "export_corel_interop_with_mock_inkex",
-        os.path.join(EXTENSIONS_DIR, "export_corel_interop.py"),
+        "export_pdf_eps_with_mock_inkex",
+        os.path.join(EXTENSIONS_DIR, "export_pdf_eps.py"),
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
-    ext = mod.CorelInteropExporterExtension()
+    ext = mod.PdfEpsExporterExtension()
     ext.document = _make_multipage_svg_tree(width="800px", height="600px", viewbox=None, with_text=True)
     before_xml = ET.tostring(ext.document.getroot(), encoding="unicode")
 
@@ -395,17 +395,17 @@ def test_extension_effect_abort_and_success_and_immutability(tmp_path, monkeypat
     # Export failure -> AbortExtension
     ext.options.output_path = str(tmp_path / "fail.pdf")
     monkeypatch.setattr(
-        mod.CorelInteropExporter,
+        mod.PdfEpsExporter,
         "perform_export",
         lambda self, doc, dest: (_ for _ in ()).throw(RuntimeError("boom")),
     )
-    with pytest.raises(FakeAbortExtension, match="boom"):
+    with pytest.raises(FakeAbortExtension, match=r"PDF/EPS export failed:\nboom"):
         ext.effect()
 
     # Export success -> errormsg lists every written file & self.document is unchanged
     fake_outputs = [str(tmp_path / "design-p1.eps"), str(tmp_path / "design-p2.eps")]
     monkeypatch.setattr(
-        mod.CorelInteropExporter,
+        mod.PdfEpsExporter,
         "perform_export",
         lambda self, doc, dest: fake_outputs,
     )
@@ -413,6 +413,7 @@ def test_extension_effect_abort_and_success_and_immutability(tmp_path, monkeypat
     ext.effect()
 
     assert len(messages) == 1
+    assert "Success: Exported file(s):" in messages[0]
     assert fake_outputs[0] in messages[0]
     assert fake_outputs[1] in messages[0]
     after_xml = ET.tostring(ext.document.getroot(), encoding="unicode")
@@ -420,11 +421,21 @@ def test_extension_effect_abort_and_success_and_immutability(tmp_path, monkeypat
 
 
 def test_inx_file_valid_and_accurate():
-    """export_corel_interop.inx is valid XML with accurate option wording."""
-    inx_path = os.path.join(EXTENSIONS_DIR, "export_corel_interop.inx")
+    """export_pdf_eps.inx is valid XML with accurate metadata and option wording."""
+    inx_path = os.path.join(EXTENSIONS_DIR, "export_pdf_eps.inx")
     root = ET.parse(inx_path).getroot()
     text_dump = ET.tostring(root, encoding="unicode")
+    ns = "{http://www.inkscape.org/namespace/inkscape/extension}"
 
+    assert root.findtext(f"{ns}name") == "PDF/EPS export"
+    assert root.findtext(f"{ns}id") == "org.afterburner.export.pdfeps"
+    submenus = [el.get("name") for el in root.findall(f".//{ns}submenu")]
+    assert "Afterburner" in submenus
+    assert "Import & Export" in submenus
+    assert "PDF (multi-page vector)" in text_dump
+    assert "export_pdf_eps.py" in text_dump
+    assert "X3" not in text_dump
+    assert "corel" not in text_dump.lower()
     assert 'mode="file_new"' in text_dump
     assert "name-p1.eps" in text_dump
     assert 'value="path"' in text_dump
@@ -455,7 +466,7 @@ def test_e2e_multipage_pdf_distinct_sizes(tmp_path):
         pages=THREE_PAGES_MM,
     )
     dest = tmp_path / "multipage.pdf"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -489,7 +500,7 @@ def test_e2e_multipage_off_exports_first_page_only(tmp_path):
         pages=THREE_PAGES_MM,
     )
     dest = tmp_path / "single_from_multi.pdf"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -514,7 +525,7 @@ def test_e2e_multipage_eps_writes_per_page_files(tmp_path):
         pages=THREE_PAGES_MM,
     )
     dest = tmp_path / "brochure.eps"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="eps",
@@ -538,7 +549,7 @@ def test_e2e_multipage_eps_writes_per_page_files(tmp_path):
 
     # EPS with multipage OFF writes the requested destination directly
     single_dest = tmp_path / "single.eps"
-    exporter_single = CorelInteropExporter(
+    exporter_single = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="eps",
@@ -563,7 +574,7 @@ def test_e2e_no_inkscape_pages_exports_single_pdf(tmp_path):
         pages=None,
     )
     dest = tmp_path / "implicit.pdf"
-    exporter = CorelInteropExporter(export_format="pdf", export_multipage=True)
+    exporter = PdfEpsExporter(export_format="pdf", export_multipage=True)
     written = exporter.perform_export(tree, str(dest))
 
     assert written == [str(dest)]
@@ -575,11 +586,11 @@ def test_e2e_no_inkscape_pages_exports_single_pdf(tmp_path):
 
 def test_e2e_missing_inkscape_raises_and_creates_no_file(tmp_path, monkeypatch):
     """(e) With Inkscape missing, a clear error is raised and NO file is created."""
-    monkeypatch.setattr(export_corel_interop, "find_inkscape", lambda: None)
+    monkeypatch.setattr(export_pdf_eps, "find_inkscape", lambda: None)
 
     tree = _make_multipage_svg_tree(pages=THREE_PAGES_MM)
     dest = tmp_path / "should_not_exist.pdf"
-    exporter = CorelInteropExporter()
+    exporter = PdfEpsExporter()
 
     with pytest.raises(RuntimeError, match="Inkscape"):
         exporter.perform_export(tree, str(dest))
@@ -600,7 +611,7 @@ def test_e2e_font_strategy_path_vs_embed(tmp_path):
     )
 
     path_pdf = tmp_path / "text_paths.pdf"
-    CorelInteropExporter(font_strategy="path").perform_export(tree, str(path_pdf))
+    PdfEpsExporter(font_strategy="path").perform_export(tree, str(path_pdf))
     res_path = subprocess.run(["pdffonts", str(path_pdf)], capture_output=True, text=True, check=True)
     path_font_rows = [
         ln for ln in res_path.stdout.splitlines()[2:] if ln.strip()
@@ -608,7 +619,7 @@ def test_e2e_font_strategy_path_vs_embed(tmp_path):
     assert path_font_rows == [], f"Expected no fonts with strategy='path', got: {path_font_rows}"
 
     embed_pdf = tmp_path / "text_embed.pdf"
-    CorelInteropExporter(font_strategy="embed").perform_export(tree, str(embed_pdf))
+    PdfEpsExporter(font_strategy="embed").perform_export(tree, str(embed_pdf))
     res_embed = subprocess.run(["pdffonts", str(embed_pdf)], capture_output=True, text=True, check=True)
     embed_font_rows = [
         ln for ln in res_embed.stdout.splitlines()[2:] if ln.strip()
@@ -635,7 +646,7 @@ def test_e2e_input_document_unchanged_after_export(tmp_path):
     before_bytes = ET.tostring(tree.getroot(), encoding="utf-8")
 
     dest = tmp_path / "immutability.pdf"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -664,7 +675,7 @@ def test_e2e_viewbox_scaled_pages_preserve_sizes(tmp_path):
         pages=scaled_pages,
     )
     dest = tmp_path / "scaled.pdf"
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -699,10 +710,10 @@ def test_e2e_pdf_merge_fallbacks_qpdf_and_pdfunite(tmp_path, monkeypatch):
         viewbox="0 0 210 297",
         pages=THREE_PAGES_MM,
     )
-    exporter = CorelInteropExporter(export_format="pdf", export_multipage=True)
+    exporter = PdfEpsExporter(export_format="pdf", export_multipage=True)
 
     # 1. Force qpdf by disabling pypdf
-    monkeypatch.setattr(CorelInteropExporter, "_import_pypdf", staticmethod(lambda: None))
+    monkeypatch.setattr(PdfEpsExporter, "_import_pypdf", staticmethod(lambda: None))
     qpdf_dest = tmp_path / "merged_qpdf.pdf"
     exporter.perform_export(tree, str(qpdf_dest))
     r_qpdf = pypdf.PdfReader(str(qpdf_dest))
@@ -730,7 +741,7 @@ def test_e2e_multipage_pdf_no_merge_tools_uses_native_inkscape(tmp_path, monkeyp
         viewbox="0 0 210 297",
         pages=THREE_PAGES_MM,
     )
-    exporter = CorelInteropExporter(
+    exporter = PdfEpsExporter(
         font_strategy="path",
         dpi_normalization=True,
         export_format="pdf",
@@ -738,7 +749,7 @@ def test_e2e_multipage_pdf_no_merge_tools_uses_native_inkscape(tmp_path, monkeyp
     )
 
     real_which = shutil.which
-    monkeypatch.setattr(CorelInteropExporter, "_import_pypdf", staticmethod(lambda: None))
+    monkeypatch.setattr(PdfEpsExporter, "_import_pypdf", staticmethod(lambda: None))
     monkeypatch.setattr(
         shutil,
         "which",
@@ -764,20 +775,20 @@ def test_e2e_multipage_pdf_no_merge_tools_uses_native_inkscape(tmp_path, monkeyp
 
 def test_native_multipage_pdf_page_count_mismatch_raises(tmp_path, monkeypatch):
     """If Inkscape's native multi-page PDF fallback yields the wrong page count, raise a clear error."""
-    monkeypatch.setattr(CorelInteropExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
-    monkeypatch.setattr(CorelInteropExporter, "check_inkscape_version", classmethod(lambda cls, b: (1, 4)))
-    monkeypatch.setattr(CorelInteropExporter, "_import_pypdf", staticmethod(lambda: None))
+    monkeypatch.setattr(PdfEpsExporter, "find_inkscape", staticmethod(lambda: "/fake/inkscape"))
+    monkeypatch.setattr(PdfEpsExporter, "check_inkscape_version", classmethod(lambda cls, b: (1, 4)))
+    monkeypatch.setattr(PdfEpsExporter, "_import_pypdf", staticmethod(lambda: None))
     monkeypatch.setattr(shutil, "which", lambda name: None)
 
     def fake_export(self, inkscape_bin, input_svg, output_file, page_index=None):
         with open(output_file, "wb") as fh:
             fh.write(b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF\n")
 
-    monkeypatch.setattr(CorelInteropExporter, "_run_inkscape_export", fake_export)
+    monkeypatch.setattr(PdfEpsExporter, "_run_inkscape_export", fake_export)
 
     tree = _make_multipage_svg_tree(pages=THREE_PAGES_MM)
     dest = tmp_path / "mismatch.pdf"
-    exporter = CorelInteropExporter(export_format="pdf", export_multipage=True)
+    exporter = PdfEpsExporter(export_format="pdf", export_multipage=True)
 
     with pytest.raises(RuntimeError, match="expected 3, got 1"):
         exporter.perform_export(tree, str(dest))
